@@ -56,7 +56,10 @@ Approved by the owner on 24 December 2026. Pictures: `screens/work-*.png`. All t
 ## The visit: approved
 Pictures: `screens/visit-*.png`. All together with notes: `source/Visit.html`. Built differently in one place: the first step on "No one is here" says "You said that no one is here" instead of "Location checked", because a phone may give no location.
 
+## Price, changes, return visit and finishing: waiting for approval
+Pictures: `screens/job-*.png`. All together with notes: `source/Work.html`. Do not build them before the owner says yes.
+
 ## Not designed yet
-Call-out fee and quote, return visit, extra hours, finishing early, rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
+Rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
 
 Names, prices, dates and phone numbers in the pictures are samples.
