@@ -37,7 +37,8 @@ Status: **Approved on 24 December 2026.**
 
 **ACC-03** As a provider, I want my payout number protected, so that nobody can redirect my earnings.
 - Changing it needs the password and an SMS code, and tells the old number.
-- No payout is sent for 72 hours after a change.
+- No payout is sent for 24 hours after a change.
+- Without the old number, an ID photo and a selfie are needed, and an admin decides. No payout is sent before that. (A-33)
 
 ## Services and prices
 
@@ -196,7 +197,7 @@ Status: **Approved on 24 December 2026.**
 ## Finishing and payout
 
 **DONE-01** As a client, I want to confirm the work, so that the provider is paid when I am satisfied.
-- Only the job's provider can mark it finished, with a photo.
+- Only the job's provider can mark it finished. A photo is optional. (A-32)
 - When the client confirms, exactly one payout is created.
 - Until then the client can report a problem.
 
@@ -260,10 +261,12 @@ Status: **Approved on 24 December 2026.**
 ## Problems, reviews and admin
 
 **DISP-01** As a participant, I want problems decided fairly, so that nobody is cheated.
-- A report needs a reason, accepts photos and pauses the payout at once.
+- A report is one of five choices. Words and photos are optional, except that "Something else" needs words. It pauses the payout at once.
+- The provider sees the client's words and photos, and the client is told so first.
+- "I felt unsafe" goes only to our team. Nothing the provider sees or receives shows that it exists. (A-30)
 - Both sides get 24 hours for evidence, then the admin has 48 hours.
 - The admin enters only the refund. The server calculates commission and payout.
-- Both sides receive the decision and its reason.
+- Both sides receive the decision and its reason. After a safety report the provider receives only the amount.
 
 **REV-01** As a client, I want to rate the work, so that good providers get noticed.
 - One rating of 1 to 5 per job, only by its client, only for a completed job with paid work, within 14 days.
@@ -288,7 +291,7 @@ Status: **Approved on 24 December 2026.**
 
 **ADM-05** As the owner, I want admin power limited, so that one account cannot steal.
 - An admin cannot type a phone number for a payment or mark a payment as received without M-Pesa agreeing.
-- A decision above KES 3,000 needs a second admin, or waits 24 hours with an SMS to the owner.
+- A decision above KES 3,000 needs a second admin. With only one admin it waits 24 hours, with an SMS to the owner. With more it never happens by silence. (A-31)
 - Every admin action is recorded and cannot be edited.
 
 **ADM-06** As a participant, I want urgent help, so that I am safe.

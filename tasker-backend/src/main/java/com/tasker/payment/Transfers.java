@@ -69,6 +69,9 @@ abstract class Transfers {
     /** M-Pesa confirmed it. Runs once, in the same transaction. @param receipt can be empty */
     abstract void arrived(UUID id, UUID jobId, int amountKes, String phone, String receipt);
 
+    /** It certainly failed. @param code from M-Pesa, or empty */
+    void didNotArrive(UUID id, String code) {}
+
     /** More reasons to wait, about the row "t". */
     String mayBeSent() { return "true"; }
 
@@ -117,7 +120,7 @@ abstract class Transfers {
                     db.sql("UPDATE " + attempts + " SET mpesa_id = ? WHERE id = ?").params(accepted.reference(), it.attemptId()).update();
             case GatewayResult.Rejected rejected -> {
                 log.error("{} {} was refused: {}. An admin must look at it.", name, it.id(), rejected.reason());
-                failed(it.id(), it.attemptId(), rejected.reason());
+                failed(it.id(), it.attemptId(), rejected.reason(), null);
             }
             case GatewayResult.Unknown unknown -> db.sql("UPDATE " + table + " SET status = 'UNKNOWN' WHERE id = ? AND status = 'SENT'").param(it.id()).update();
         }
@@ -162,7 +165,7 @@ abstract class Transfers {
                     } else if (code.isEmpty() || code.equals("R000001")) { // "already reversed": the money may be back
                         unclear(attempt, "Result code '" + code + "'");
                     } else {
-                        failed(attempt.transferId(), attempt.id(), "M-Pesa code " + code);
+                        failed(attempt.transferId(), attempt.id(), "M-Pesa code " + code, code);
                     }
                 }
                 case "transfer-timeout" -> unclear(attempt, "M-Pesa ran out of time");
@@ -173,7 +176,7 @@ abstract class Transfers {
                     else if (CERTAINLY_FAILED.contains(status)) {
                         if (isDone(attempt)) differences.found(name.toUpperCase(java.util.Locale.ROOT), attempt.transferId(), jobOf(attempt.transferId()),
                                 "We counted this " + word() + " as done, and M-Pesa now says: " + status);
-                        else failed(attempt.transferId(), attempt.id(), "M-Pesa says " + status);
+                        else failed(attempt.transferId(), attempt.id(), "M-Pesa says " + status, null);
                     }
                 }
             }
@@ -209,13 +212,15 @@ abstract class Transfers {
         arrived(id, sent.jobId(), sent.amountKes(), phone, known);
     }
 
-    private void failed(UUID transferId, UUID attemptId, String why) {
+    private void failed(UUID transferId, UUID attemptId, String why, String code) {
         tx.executeWithoutResult(t -> {
             Status status = lock(transferId);
             if (status == Status.DONE || !latest(transferId).id().equals(attemptId)) return;
             if (status == Status.READY) return; // an admin already sends it again
             db.sql("UPDATE " + table + " SET status = 'FAILED' WHERE id = ?").param(transferId).update();
-            db.sql("UPDATE " + attempts + " SET problem = ?, next_question_at = NULL WHERE id = ?").params(why, attemptId).update();
+            db.sql("UPDATE " + attempts + " SET problem = :why, code = :code, next_question_at = NULL WHERE id = :id").param("why", why)
+                    .param("code", code == null ? null : code.substring(0, Math.min(20, code.length())), java.sql.Types.VARCHAR).param("id", attemptId).update();
+            didNotArrive(transferId, code);
         });
     }
 
@@ -244,11 +249,18 @@ abstract class Transfers {
         });
     }
 
-    /** Only after a confirmed failure. The amount and the phone stay the same: nobody can type them. */
-    public void retry(UUID id, UUID adminId, String reason) {
+    /**
+     * Only after a confirmed failure, and only if it can work (see {@link MpesaCodes}). Nobody can type the amount or the phone.
+     * @param fixed the admin says that our own M-Pesa account was repaired
+     */
+    public void retry(UUID id, UUID adminId, String reason, boolean fixed) {
         tx.executeWithoutResult(t -> {
             if (lock(id) != Status.FAILED) {
                 throw conflict("NOT_POSSIBLE_NOW", "Only a " + word() + " that certainly failed can be sent again. Ask M-Pesa first.");
+            }
+            MpesaCodes.Advice advice = advice(id);
+            if (!advice.canSendNow() && !(fixed && advice.again() == MpesaCodes.Again.AFTER_FIX)) {
+                throw conflict("CANNOT_WORK_" + advice.again(), advice.meaning() + " " + advice.whatToDo());
             }
             db.sql("UPDATE " + table + " SET status = 'READY' WHERE id = ?").param(id).update();
             actions.record(adminId, name.toUpperCase(java.util.Locale.ROOT) + "_RETRY", id, reason);
@@ -260,6 +272,13 @@ abstract class Transfers {
         db.sql("UPDATE " + attempts + " a SET next_question_at = ? FROM " + table + " t WHERE t.id = a." + key + " AND t.status = 'DONE' AND t.done_at > ? "
                 + "AND a.number = (SELECT max(number) FROM " + attempts + " WHERE " + key + " = t.id) AND (a.method = 'PAYOUT' OR a.mpesa_id IS NOT NULL)")
                 .params(now(), Timestamp.from(since)).update();
+    }
+
+    /** About the last try. */
+    MpesaCodes.Advice advice(UUID id) {
+        Next next = next(id);
+        return db.sql("SELECT code, sent_at, phone FROM " + attempts + " WHERE " + key + " = ? ORDER BY number DESC LIMIT 1").param(id)
+                .query((row, n) -> MpesaCodes.advice(row.getString(1), row.getTimestamp(2).toInstant(), row.getString(3), next.phone(), clock)).single();
     }
 
     // ---- helpers

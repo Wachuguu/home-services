@@ -230,6 +230,32 @@ public class AccountService {
         return true;
     }
 
+    /**
+     * "I no longer have this number": the code goes to the new phone, and an admin compares the ID later.
+     * @return false when a code was sent and nothing was asked yet
+     */
+    public boolean ownsNewPhone(UUID userId, String phone, String password, String code, Source source) {
+        User user = users.findById(userId).orElseThrow();
+        String mine = user.getPhoneNumber();
+        attempts.checkLogin(mine, source);
+        if (!passwords.matches(password, user.getPasswordHash())) {
+            attempts.wrongLogin(mine, source);
+            throw ApiException.invalid("password", "That password is not right. Try again, or reset it.");
+        }
+        String number = ServerKey.sha256("lost " + phone);
+        if (code == null || code.isBlank()) {
+            if (!attempts.maySendSms(mine, source)) {
+                throw tooManyCodes();
+            }
+            codes.sendSms(userId, phone, Purpose.PAYOUT_NUMBER, number, "It asks us to send earnings to this phone. ");
+            return false;
+        }
+        if (!codes.openFor(userId, Purpose.PAYOUT_NUMBER).filter(open -> number.equals(open.deviceHash())).map(open -> codes.use(open, code)).orElse(false)) {
+            throw Codes.wrong();
+        }
+        return true;
+    }
+
     // ---- helpers
 
     private Login letIn(User user, String device) {

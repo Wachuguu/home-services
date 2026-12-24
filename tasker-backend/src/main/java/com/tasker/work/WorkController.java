@@ -26,6 +26,7 @@ public class WorkController {
     record DeclineBody(Reason reason, Boolean visitConfirmed) {}
     record TimeBody(@NotNull(message = "Choose a day and time.") Instant time) {}
     record TextBody(@NotBlank(message = "Write what happened.") @Size(max = 500, message = "Use at most 500 letters.") String text) {}
+    record ProblemBody(com.tasker.visit.CaseQueue.Problem kind, @Size(max = 500, message = "Use at most 500 letters.") String reason) {}
     record ReasonBody(@NotBlank(message = "Write a reason.") @Size(max = 500) String reason) {}
 
     private final Changes changes;
@@ -115,8 +116,8 @@ public class WorkController {
     }
 
     @PostMapping("/jobs/{id}/problem")
-    View problem(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid ReasonBody body) {
-        return problems.report(id, person, body.reason());
+    View problem(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid ProblemBody body) {
+        return problems.report(id, person, body.kind(), body.reason());
     }
 
     /** A form, because a photo can come with it. */
@@ -131,8 +132,8 @@ public class WorkController {
 
     @PostMapping("/admin/jobs/{id}/problem")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void problemByAdmin(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
-        problems.reportByAdmin(id, admin, body.reason());
+    void problemByAdmin(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ProblemBody body) {
+        problems.reportByAdmin(id, admin, body.kind(), body.reason());
     }
 
     @PostMapping("/admin/jobs/{id}/freeze")

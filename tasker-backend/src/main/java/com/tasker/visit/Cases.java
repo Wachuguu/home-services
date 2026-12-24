@@ -49,14 +49,16 @@ public class Cases {
                            Instant openedAt, Instant readyAt, Instant decideBy, List<LocationCheck> locationChecks,
                            Instant callTappedAt, String clientsAnswer, String note) {}
     public record LocationCheck(String moment, String result, Integer distanceM, Instant at) {}
-    public record ApprovalView(UUID id, UUID jobId, UUID caseId, String outcome, Integer refundKes, int largestKes, String reason, UUID askedBy, Instant askedAt, Instant runsAt) {}
+    /** @param runsAt empty when there are two admins: then one of the others must agree */
+    public record ApprovalView(UUID id, UUID jobId, UUID caseId, String outcome, Integer refundKes, int largestKes, String reason, UUID askedBy, String askedByName, Instant askedAt, Instant runsAt) {}
 
     private record Case(UUID id, UUID jobId, UUID providerId, Kind kind, Integer amountKes, String status, Instant readyAt, Instant evidenceUntil) {}
     /** A decision that is possible now: the largest amount that moves, and how to do it. */
     private record Plan(int largest, Runnable run) {}
 
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Nairobi"));
-    private static final Duration WITHOUT_SECOND_ADMIN = Duration.ofHours(24);
+    private static final String APPROVALS = "SELECT a.id, a.job_id, a.case_id, a.outcome, a.refund_kes, a.largest_kes, a.reason, a.asked_by, u.full_name AS asked_by_name, a.asked_at, "
+            + "CASE WHEN (SELECT count(*) FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE') < 2 THEN a.runs_at END AS runs_at FROM approvals a LEFT JOIN users u ON u.id = a.asked_by ";
 
     private final JobAccess access;
     private final Bookings bookings;
@@ -107,7 +109,7 @@ public class Cases {
 
     @Transactional(readOnly = true)
     public List<ApprovalView> waitingApprovals() {
-        return db.sql("SELECT id, job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE status = 'WAITING' ORDER BY runs_at")
+        return db.sql(APPROVALS + "WHERE a.status = 'WAITING' ORDER BY a.runs_at")
                 .query(ApprovalView.class).list();
     }
 
@@ -132,16 +134,18 @@ public class Cases {
             plan.run().run();
             return true;
         }
-        Instant runsAt = clock.instant().plus(WITHOUT_SECOND_ADMIN);
+        int hours = settings.get("approval_owner_hours");
+        Instant runsAt = clock.instant().plus(Duration.ofHours(hours));
         int added = db.sql("INSERT INTO approvals (job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at, status) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING') ON CONFLICT DO NOTHING")
                 .params(jobId, caseId, outcome.name(), refundKes, plan.largest(), reason, adminId, Timestamp.from(clock.instant()), Timestamp.from(runsAt)).update();
         if (added == 0) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_WAITING", "A decision about this job already waits for a second admin.");
         }
-        for (String phone : db.sql("SELECT phone_number FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'").query(String.class).list()) {
-            messages.sms(phone, "Zeidi: an admin decided to move KES " + thousands(plan.largest()) + ". It happens in 24 hours, or when a second admin agrees. "
-                    + "Refuse it in Zeidi if it is wrong.");
+        List<String> phones = db.sql("SELECT phone_number FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'").query(String.class).list();
+        for (String phone : phones) {
+            messages.sms(phone, "Zeidi: an admin decided to move KES " + thousands(plan.largest()) + ". "
+                    + (phones.size() > 1 ? "It waits until a second admin agrees." : "It happens in " + hours + " hours.") + " Refuse it in Zeidi if it is wrong.");
         }
         return false;
     }
@@ -213,8 +217,16 @@ public class Cases {
                 case REFUND -> noFee(opened);
                 default -> throw notPossible();
             };
+            case SAFETY -> {
+                if (outcome == Outcome.NOTED) yield new Plan(0, () -> {});
+                if (outcome != Outcome.SETTLE || job.getStatus() != JobStatus.AWAITING_CONFIRMATION) throw notPossible();
+                yield settle(opened, found, refundKes, reason);
+            }
             case HELD_PAYOUT, DISPUTE -> {
                 if (outcome != Outcome.SETTLE) throw notPossible();
+                if (queue.hasSafety(jobId)) {
+                    throw new ApiException(HttpStatus.CONFLICT, "SAFETY_FIRST", "There is an open safety report about this job. Finish that one first.");
+                }
                 yield settle(opened, found, refundKes, reason);
             }
             case CASH_REQUEST, MANY_DECLINES, ODD_REQUEST, NOT_FINISHED -> {
@@ -254,7 +266,11 @@ public class Cases {
             access.move(opened, JobStep.DECIDE, split.provider() > 0 ? JobStatus.COMPLETED : JobStatus.CANCELLED);
             String about = "Our team decided about the " + job.getService().getName() + " job: ";
             messages.sms(job.getClient(), about + (split.refund() > 0 ? "KES " + thousands(split.refund()) + " goes back to the phone that paid. " : "there is no refund. ") + "Reason: " + reason);
-            messages.sms(job.getProvider(), about + (split.provider() > 0 ? "you get KES " + thousands(split.provider()) + ". " : "the client gets all the money back. ") + "Reason: " + reason);
+            if (found.kind() == Kind.SAFETY) queue.dropAboutMoney(job.getId());
+            // After a safety report the provider hears the amount, and never a reason.
+            messages.sms(job.getProvider(), (found.kind() == Kind.SAFETY ? "We checked the " + job.getService().getName() + " job: " : about)
+                    + (split.provider() > 0 ? "KES " + thousands(split.provider()) + " is on its way to you." : "the client gets all the money back.")
+                    + (found.kind() == Kind.SAFETY ? "" : " Reason: " + reason));
         });
     }
 
@@ -368,7 +384,7 @@ public class Cases {
         String status = db.sql("SELECT status FROM approvals WHERE id = ? FOR UPDATE").param(id).query(String.class).optional()
                 .orElseThrow(() -> new ResourceNotFoundException("Approval", "id", id));
         if (!status.equals("WAITING")) throw notPossible();
-        return db.sql("SELECT id, job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE id = ?").param(id)
+        return db.sql(APPROVALS + "WHERE a.id = ?").param(id)
                 .query(ApprovalView.class).single();
     }
 

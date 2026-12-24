@@ -85,9 +85,10 @@ public class JobPhotos {
 
     @Transactional(readOnly = true)
     public byte[] open(UUID jobId, UserPrincipal person, UUID photoId) {
-        // What one side sent about a problem is only for our team, who hears both.
+        // The provider sees what the client sent about a problem, except about safety. The provider's own photos are only for our team.
         boolean notMine = person.getRole() != com.tasker.model.UserRole.ADMIN
-                && db.sql("SELECT count(*) FROM case_evidence WHERE photo_id = ? AND person_id <> ?").params(photoId, person.getId()).query(Integer.class).single() > 0;
+                && db.sql("SELECT count(*) FROM case_evidence e JOIN cases c ON c.id = e.case_id WHERE e.photo_id = ? AND e.person_id <> ? "
+                        + "AND NOT (? AND e.role = 'CLIENT' AND c.kind <> 'SAFETY')").params(photoId, person.getId(), person.getRole() == com.tasker.model.UserRole.PROVIDER).query(Integer.class).single() > 0;
         if (!mayLook(access.view(jobId, person)) || notMine) {
             throw notFound(photoId);
         }

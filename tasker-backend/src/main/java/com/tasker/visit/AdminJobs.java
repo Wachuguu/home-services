@@ -30,12 +30,14 @@ public class AdminJobs {
     /**
      * @param reasons     why the payout was stopped, with commas
      * @param feeWithout  up to this amount the provider keeps, we take no commission (quote jobs), so the app can show the parts while typing
+     * @param arrivedAt   "Client not available": when the provider said so at the door. {@code leftAt} is when the report was sent, after the wait
+     * @param awardKes    what the provider gets for the trip or the visit, if the admin decides so
      * @param askedBoth   both sides were asked for evidence
      */
-    public record Detail(UUID id, UUID jobId, String kind, String status, String service, String size, String client, String provider, Integer amountKes, String reasons,
-                         String note, Instant openedAt, Instant readyAt, Instant decideBy, boolean askedBoth, int contactAttempts, int neededAttempts,
+    public record Detail(UUID id, UUID jobId, String kind, String status, String service, String size, String client, String provider, Integer amountKes, Integer awardKes, String reasons,
+                         String problem, String note, Instant openedAt, Instant readyAt, Instant decideBy, boolean askedBoth, int contactAttempts, int neededAttempts,
                          int heldKes, int commissionPercent, int feeWithout, boolean frozen, List<Evidence> evidence, List<Contact> contacts,
-                         String clientsAnswer, Instant callTappedAt, List<LocationCheck> locationChecks) {}
+                         String clientsAnswer, Instant callTappedAt, Instant arrivedAt, Instant leftAt, Integer waitedMinutes, List<LocationCheck> locationChecks) {}
 
     private final JobAccess access;
     private final JobViews views;
@@ -65,15 +67,29 @@ public class AdminJobs {
         Job job = access.view(jobId, admin).job();
         List<Evidence> evidence = db.sql("SELECT role, text, photo_id, at FROM case_evidence WHERE case_id = ? ORDER BY at, id").param(caseId).query(Evidence.class).list();
         List<Contact> contacts = db.sql("SELECT reached, note, at FROM contact_attempts WHERE case_id = ? ORDER BY at, id").param(caseId).query(Contact.class).list();
-        return db.sql("SELECT c.*, p.full_name AS provider, z.name AS size, r.answer, r.call_tapped_at FROM cases c JOIN users p ON p.id = c.provider_id JOIN jobs j ON j.id = c.job_id "
+        return db.sql("SELECT c.*, p.full_name AS provider, z.name AS size, r.answer, r.call_tapped_at, r.opened_at AS arrived_at, r.submitted_at AS left_at FROM cases c JOIN users p ON p.id = c.provider_id JOIN jobs j ON j.id = c.job_id "
                         + "LEFT JOIN service_sizes z ON z.id = j.size_id LEFT JOIN LATERAL (SELECT a.* FROM absence_reports a JOIN visits v ON v.id = a.visit_id WHERE v.job_id = c.job_id "
                         + "AND v.provider_id = c.provider_id ORDER BY a.opened_at DESC LIMIT 1) r ON true WHERE c.id = ?").param(caseId)
                 .query((row, n) -> new Detail(caseId, jobId, row.getString("kind"), row.getString("status"), job.getService().getName(), row.getString("size"),
-                        job.getClient().getFullName(), row.getString("provider"), row.getObject("amount_kes", Integer.class), row.getString("reasons"), row.getString("note"),
+                        job.getClient().getFullName(), row.getString("provider"), row.getObject("amount_kes", Integer.class), award(row.getString("kind"), row.getObject("amount_kes", Integer.class), job), row.getString("reasons"), row.getString("problem"), row.getString("note"),
                         row.getTimestamp("opened_at").toInstant(), row.getTimestamp("ready_at").toInstant(), row.getTimestamp("decide_by").toInstant(),
                         row.getTimestamp("evidence_until") != null, contacts.size(), settings.get("contact_attempts"), ledger.of(jobId).held(), job.getCommissionPercent(),
                         job.getPricingType() == com.tasker.catalogue.Catalogue.PricingType.QUOTE ? job.getPriceKes() : 0, job.getFrozenAt() != null, evidence, contacts,
-                        row.getString("answer"), row.getTimestamp("call_tapped_at") == null ? null : row.getTimestamp("call_tapped_at").toInstant(), checks(jobId))).single();
+                        row.getString("answer"), time(row, "call_tapped_at"), time(row, "arrived_at"), time(row, "left_at"),
+                        time(row, "left_at") == null ? null : (int) java.time.Duration.between(time(row, "arrived_at"), time(row, "left_at")).toMinutes(), checks(jobId))).single();
+    }
+
+    private Integer award(String kind, Integer amount, Job job) {
+        return switch (CaseQueue.Kind.valueOf(kind)) {
+            case CLIENT_ABSENT -> com.tasker.payment.Money.lateCancelFee(job.getPricingType(), ledger.of(job.getId()).held(), job.getLateCancelKes(), job.getLateCancelPercent());
+            case NO_QUOTE, RETURN_FAILED -> job.getPriceKes();
+            case LATE_FEE -> amount;
+            default -> null;
+        };
+    }
+
+    private static Instant time(java.sql.ResultSet row, String column) throws java.sql.SQLException {
+        return row.getTimestamp(column) == null ? null : row.getTimestamp(column).toInstant();
     }
 
     private List<LocationCheck> checks(UUID jobId) {

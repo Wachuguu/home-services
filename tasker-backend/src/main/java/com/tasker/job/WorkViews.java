@@ -32,8 +32,9 @@ public class WorkViews {
      * @param confirmBy   without an answer, the provider is paid then, unless something stops it
      * @param underReview it was stopped, and an admin decides
      * @param newProvider for the provider only: why it is checked. The other reasons are only for admins
+     * @param willBeChecked for the client only: do not say that it pays automatically
      */
-    public record Payday(Instant confirmBy, boolean underReview, Instant decideBy, boolean newProvider) {}
+    public record Payday(Instant confirmBy, boolean underReview, Instant decideBy, boolean newProvider, boolean willBeChecked) {}
 
     /**
      * What the provider can fill in now, so that the app can say it before sending. The server checks it again.
@@ -66,7 +67,10 @@ public class WorkViews {
     private final JdbcClient db;
     private final Clock clock;
 
-    WorkViews(Settings settings, JdbcClient db, Clock clock) {
+    private final PayoutForecast forecast;
+
+    WorkViews(Settings settings, JdbcClient db, Clock clock, PayoutForecast forecast) {
+        this.forecast = forecast;
         this.settings = settings;
         this.db = db;
         this.clock = clock;
@@ -86,8 +90,8 @@ public class WorkViews {
     private Payday payday(Job job, Role role) {
         return db.sql("SELECT decide_by, coalesce(reasons, '') AS reasons FROM cases WHERE job_id = ? AND status = 'OPEN' AND kind IN ('HELD_PAYOUT', 'RETURN_FAILED') LIMIT 1").param(job.getId())
                 .query((row, n) -> new Payday(job.getConfirmBy(), true, instant(row.getTimestamp("decide_by")),
-                        role != Role.CLIENT && row.getString("reasons").contains("NEW_PROVIDER")))
-                .optional().orElse(new Payday(job.getConfirmBy(), false, null, false));
+                        role != Role.CLIENT && row.getString("reasons").contains("NEW_PROVIDER"), role == Role.CLIENT))
+                .optional().orElse(new Payday(job.getConfirmBy(), false, null, false, role == Role.CLIENT && forecast.willBeChecked(job)));
     }
 
     /** The work or the visit has ended, so the client's time to answer starts. */
@@ -182,7 +186,8 @@ public class WorkViews {
             if (open || back != null && back.agreed()) steps.remove(JobStep.PROPOSE_RETURN);
             if (!askedForMore(job.getId())) steps.remove(JobStep.REPORT_REQUEST);
         }
-        if (job.getFrozenAt() != null) steps.remove(JobStep.CONFIRM);
+        if (job.getFrozenAt() != null || role == Role.CLIENT && db.sql("SELECT EXISTS (SELECT 1 FROM cases WHERE job_id = ? AND kind = 'SAFETY' AND status = 'OPEN')")
+                .param(job.getId()).query(Boolean.class).single()) steps.remove(JobStep.CONFIRM);
         boolean setOff = visit != null && visit.setOffAt() != null;
         if (job.getStatus() == JobStatus.RETURN_DUE) {
             if (setOff) steps.remove(JobStep.SET_OFF);

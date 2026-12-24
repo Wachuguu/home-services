@@ -31,7 +31,8 @@ Status: rules given by the owner on 24 December 2026. This file is the reference
 | "Choose a longer or less common password" | everyone | When setting a password | Guessing with lists of common passwords |
 | SMS code at login | client, provider | Only when the login looks suspicious | Someone who has guessed or bought the password |
 | Password and SMS code | provider | Changing the payout number | A thief with an unlocked phone or a stolen password sending the earnings to themselves |
-| "Payouts wait 72 hours" and an SMS to the old number | provider | After changing the payout number | The same thief succeeding before the owner notices |
+| "Payments pause until ..." (24 hours) and an SMS to the old number | provider | After changing the payout number | The same thief succeeding before the owner notices |
+| ID photo, selfie and a check by an admin | provider | Changing the payout number without having the old one | A thief who says "I lost that number" to get around the code |
 | SMS code | client, provider | Password reset | Taking over an account by pressing "forgot password" |
 | 4-digit start code | both | At the door | A provider claiming a visit that did not happen |
 | Location request | provider | Setting off, entering the code, "Client not available" | The same false claim, and false late fees |
@@ -39,7 +40,7 @@ Status: rules given by the owner on 24 December 2026. This file is the reference
 | Fingerprint or face unlock | provider, optional | Opening the app, if switched on | Someone picking up an unlocked phone |
 | Authenticator app code | admin | Every login | One stolen admin password opening every account and all the money |
 | Logged out after a short time | admin | 15 minutes without activity, or 8 hours in total | Someone using an admin's open computer |
-| Second admin, or a 24-hour wait | admin | Decisions above KES 3,000 | One dishonest or hacked admin paying themselves |
+| Second admin, or a 24-hour wait when there is only one admin | admin | Decisions above KES 3,000 | One dishonest or hacked admin paying themselves |
 
 **Removed, because there was no clear answer:** an SMS code when a client signs up without booking, an email confirmation, picture puzzles ("I am not a robot"), a code before paying, and a question to confirm every new device.
 
@@ -52,6 +53,7 @@ Status: rules given by the owner on 24 December 2026. This file is the reference
 - SMS codes have limits per number and for the whole system.
 - M-Pesa messages are never believed until we ask M-Pesa ourselves.
 - Every admin action is recorded and cannot be changed.
+- A safety report never shows in anything the provider's app receives. A test compares the answers before and after.
 - Outside development, the server refuses to start with missing or known default secrets.
 
 ## Suspicious login

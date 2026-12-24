@@ -23,7 +23,12 @@ public class CaseQueue {
         /** Finished, but something stopped the automatic payout. */
         HELD_PAYOUT, NOT_FINISHED,
         /** The client or an admin reported a problem. */
-        DISPUTE }
+        DISPUTE,
+        /** "I felt unsafe". Only our team knows that it exists. */
+        SAFETY }
+
+    /** The quick choices when something went wrong. */
+    public enum Problem { NOT_FINISHED, BROKEN, CASH, UNSAFE, OTHER }
 
     private final Settings settings;
     private final JdbcClient db;
@@ -57,9 +62,30 @@ public class CaseQueue {
     }
 
     /** Both sides tell what happened, and then an admin decides. @return how many hours they have */
-    public int dispute(UUID jobId, UUID providerId, String reason) {
+    public int dispute(UUID jobId, UUID providerId, Problem problem, String reason) {
         open(jobId, providerId, Kind.DISPUTE, null, clock.instant(), reason);
+        say(jobId, Kind.DISPUTE, problem);
         return askBoth(db.sql("SELECT id FROM cases WHERE job_id = ? AND kind = 'DISPUTE' AND status = 'OPEN'").param(jobId).query(UUID.class).single());
+    }
+
+    /**
+     * Ready to decide at once. Only the client can add something. The job itself does not change, so nothing shows on the provider's phone.
+     * @return empty when there already is one
+     */
+    public java.util.Optional<UUID> safety(UUID jobId, UUID providerId, String reason) {
+        if (hasSafety(jobId)) return java.util.Optional.empty();
+        open(jobId, providerId, Kind.SAFETY, null, clock.instant(), reason);
+        say(jobId, Kind.SAFETY, Problem.UNSAFE);
+        return java.util.Optional.of(db.sql("UPDATE cases SET evidence_until = ? WHERE job_id = ? AND kind = 'SAFETY' AND status = 'OPEN' RETURNING id")
+                .params(Timestamp.from(clock.instant().plus(Duration.ofHours(settings.get("evidence_hours")))), jobId).query(UUID.class).single());
+    }
+
+    public boolean hasSafety(UUID jobId) {
+        return db.sql("SELECT count(*) FROM cases WHERE job_id = ? AND kind = 'SAFETY' AND status = 'OPEN'").param(jobId).query(Integer.class).single() > 0;
+    }
+
+    private void say(UUID jobId, Kind kind, Problem problem) {
+        db.sql("UPDATE cases SET problem = ? WHERE job_id = ? AND kind = ? AND status = 'OPEN'").params(problem.name(), jobId, kind.name()).update();
     }
 
     int askBoth(UUID caseId) {
@@ -72,8 +98,10 @@ public class CaseQueue {
 
     public record ForEvidence(UUID caseId, Instant until) {}
 
-    public java.util.Optional<ForEvidence> forEvidence(UUID jobId) {
-        return db.sql("SELECT id AS case_id, evidence_until AS until FROM cases WHERE job_id = ? AND status = 'OPEN' AND evidence_until IS NOT NULL").param(jobId)
+    /** The latest one. For the provider, a safety report does not exist. */
+    public java.util.Optional<ForEvidence> forEvidence(UUID jobId, boolean provider) {
+        return db.sql("SELECT id AS case_id, evidence_until AS until FROM cases WHERE job_id = ? AND status = 'OPEN' AND evidence_until IS NOT NULL "
+                        + "AND NOT (? AND kind = 'SAFETY') ORDER BY opened_at DESC, (kind = 'SAFETY') DESC LIMIT 1").params(jobId, provider)
                 .query(ForEvidence.class).optional();
     }
 

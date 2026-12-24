@@ -36,6 +36,8 @@ services:
         sync: false
       - key: SMS_API_KEY
         sync: false
+      - key: SUPPORT_PHONE
+        sync: false
       - key: JAVA_OPTS
         value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
       - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE

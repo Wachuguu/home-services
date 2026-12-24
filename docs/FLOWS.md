@@ -82,7 +82,7 @@ Anything not listed is refused and changes nothing. **In flight** means a paymen
 | J22 | RETURN_DUE | IN_PROGRESS | job's provider with the new code; or admin with a reason | Location checked. Arrival message |
 | J23 | RETURN_DUE | COMPLETED | client has no parts, or cancels | Visit only. Labour refunded, provider keeps the call-out fee |
 | J24 | RETURN_DUE | AWAITING_CONFIRMATION | client reports the provider did not return; provider reports "Client not available"; or 3 days pass | Visit only. Labour refunded. Goes straight to an admin for the call-out fee |
-| J25 | IN_PROGRESS | AWAITING_CONFIRMATION | job's provider with a photo; or admin with a reason | Unpaid changes close. 48 hours start |
+| J25 | IN_PROGRESS | AWAITING_CONFIRMATION | job's provider; or admin with a reason | Unpaid changes close. 48 hours start |
 | J26 | AWAITING_CONFIRMATION | IN_PROGRESS | client, "I have more work" | Hourly jobs, within 10 minutes of "Finished" and before the booked time ends |
 | J27 | AWAITING_CONFIRMATION | COMPLETED | client | Provider is paid |
 | J28 | AWAITING_CONFIRMATION | COMPLETED | system at 48 hours | Only if nothing stops it (section 6) |
@@ -115,7 +115,7 @@ sequenceDiagram
     P->>S: Enters the code at the door, location checked
     S-->>C: Mary has arrived. If Mary is not with you, tap Report a problem
     Note over C,P: Work starts
-    P->>S: Finished, with a photo
+    P->>S: Finished
     C->>S: Confirm
     S-->>P: KES 2,250 sent
 ```
@@ -165,7 +165,7 @@ flowchart TD
     I -- no --> K[Both agree a return time within 3 days]
     K --> L[New 4-digit code at the door]
     L --> J
-    J --> M[Finished, with a photo. 48 hours start now]
+    J --> M[Finished. 48 hours start now]
     M --> N[Client confirms: provider gets KES 2,700]
 ```
 
@@ -289,7 +289,9 @@ UNKNOWN is never sent again, by any method, until M-Pesa says it failed. Refunds
 
 ```mermaid
 flowchart TD
-    A[Client taps Report a problem] --> S[Always shown: support number, 999 and 112]
+    A[Client taps There is a problem] --> S[Our number is always one tap away]
+    A -- I felt unsafe --> U[999 and 112 first. Only our team knows. The payment waits, the job's status does not change]
+    U --> V[An admin calls, then decides. The provider hears only the amount]
     A --> B{Has the provider arrived?}
     B -- no --> C[Offer: no-show, cancel or call support]
     B -- code was entered but nobody is there --> D
@@ -305,6 +307,8 @@ flowchart TD
 ```
 
 The admin enters only the refund. The server calculates the rest (section 10).
+
+The provider sees what the client wrote and the photos, and can reply. The reply goes only to our team. A safety report is invisible to the provider (A-30).
 
 ## 9. How a payment is trusted
 

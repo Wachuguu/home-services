@@ -229,6 +229,7 @@ class CancelTest extends VisitTestBase {
         booked(4000, "FIXED");
         people.post("admin/jobs/" + job + "/cancel", admin, "{\"reason\":\"Both asked\"}");
         assertThat(smsTo("+254711000009")).as("every admin hears about it").contains("4,000");
+        assertThat(com.tasker.support.People.read(people.get("admin/approvals", admin), "$[0].runsAt")).as("the only admin sees when").isNotNull();
         at(clock.instant().plus(java.time.Duration.ofMinutes(24 * 60 - 1)));
         deadlines.run();
         assertThat(status()).isEqualTo("BOOKED");

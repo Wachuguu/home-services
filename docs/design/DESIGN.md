@@ -59,8 +59,8 @@ Pictures: `screens/visit-*.png`. All together with notes: `source/Visit.html`. B
 ## Price, changes, return visit and finishing: approved
 Pictures: `screens/job-*.png`. All together with notes: `source/Work.html`. "All good, pay Mary" and "There is a problem" come with Group 7. Built differently: the options for more hours are buttons that wrap, the job page uses "Back", and a change that waits for an answer has "Take it back".
 
-## Money out and problems: proposed, not approved yet
-Pictures: `screens/money-*.png`. All together with notes: `source/Money.html`. Do not build them before the owner says yes.
+## Money out and problems: approved 25 December 2026
+Pictures: `screens/money-*.png`. All together with notes: `source/Money.html`.
 
 Rules from the owner for client and provider screens (25 December 2026):
 - One question or fact, one main button, one second button. At most 25 words, without buttons and choices.

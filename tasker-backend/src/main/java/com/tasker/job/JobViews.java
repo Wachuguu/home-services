@@ -35,15 +35,17 @@ public class JobViews {
                        String area, String estate, String landmark, Integer distanceKm,
                        Person client, Provider provider, Integer unitPriceKes, Integer priceKes, Integer youGetKes,
                        Invitation invitation, Instant payBy, List<Asked> questions, List<Question> canAsk,
-                       Set<JobStep> steps, List<UUID> photos, Visit visit, WorkViews.Work work, Problem problem, boolean frozen, Instant createdAt) {}
+                       Set<JobStep> steps, List<UUID> photos, Visit visit, WorkViews.Work work, Problem problem, boolean canSayUnsafe, boolean frozen, Instant createdAt) {}
     /**
      * A reported problem, or a payout that our team checks with both sides.
+     * @param kind          the quick choice (docs/API.md). UNSAFE is only ever shown to the client and admins
      * @param reason        what was reported. Empty when only the payout is checked
      * @param evidenceUntil until when both sides can add something
-     * @param mine          what this person sent. Each side sees only its own
+     * @param mine          what this person sent
+     * @param theirs        for the provider: the client's words and photos. The provider's own go only to our team
      * @param decision      empty until our team decided
      */
-    public record Problem(String reason, Instant evidenceUntil, Instant decideBy, List<Told> mine, Decision decision) {}
+    public record Problem(String kind, String reason, Instant evidenceUntil, Instant decideBy, List<Told> mine, List<Told> theirs, Decision decision) {}
     public record Told(String text, UUID photoId, Instant at) {}
     public record Decision(int refundKes, String reason, Instant at) {}
     /**
@@ -116,15 +118,23 @@ public class JobViews {
                 job.getUnitPriceKes(), price,
                 worker && price != null ? works.youGet(job) : null,
                 invitation, job.getPayBy(), questions, role == Role.ASKED ? canAsk(job) : List.of(),
-                works.possible(steps(job, role, invitation, questions, visit), job, role, visit, work), photos.visibleTo(opened), visit, work, role == Role.ASKED ? null : problem(job, opened.personId()), job.getFrozenAt() != null, job.getCreatedAt());
+                works.possible(steps(job, role, invitation, questions, visit), job, role, visit, work), photos.visibleTo(opened), visit, work, role == Role.ASKED ? null : problem(job, opened.personId(), role), role == Role.CLIENT && canSayUnsafe(job), job.getFrozenAt() != null, job.getCreatedAt());
     }
 
-    private Problem problem(Job job, UUID person) {
-        return db.sql("SELECT * FROM cases WHERE job_id = ? AND (evidence_until IS NOT NULL AND (status = 'OPEN' OR outcome IS NOT NULL) OR kind = 'HELD_PAYOUT' AND outcome IS NOT NULL) "
-                        + "ORDER BY opened_at DESC, status DESC LIMIT 1").param(job.getId())
-                .query((row, n) -> new Problem(row.getString("note"), instant(row.getTimestamp("evidence_until")), instant(row.getTimestamp("decide_by")),
+    /** From the paid booking on, also long after it. */
+    public static boolean canSayUnsafe(Job job) {
+        return job.getProvider() != null && job.getStatus() != JobStatus.REQUESTED && job.getStatus() != JobStatus.ACCEPTED;
+    }
+
+    /** A safety report must never reach the provider, not even its existence (A-30). */
+    private Problem problem(Job job, UUID person, Role role) {
+        return db.sql("SELECT * FROM cases WHERE job_id = :job AND (:all OR kind <> 'SAFETY') AND (evidence_until IS NOT NULL AND (status = 'OPEN' OR outcome <> 'NOTED') OR kind = 'HELD_PAYOUT' AND outcome IS NOT NULL) "
+                        + "ORDER BY opened_at DESC, (kind = 'SAFETY') DESC, status DESC LIMIT 1").param("job", job.getId()).param("all", role != Role.PROVIDER)
+                .query((row, n) -> new Problem(row.getString("problem"), row.getString("note"), instant(row.getTimestamp("evidence_until")), instant(row.getTimestamp("decide_by")),
                         db.sql("SELECT text, photo_id, at FROM case_evidence WHERE case_id = ? AND person_id = ? ORDER BY at, id")
                                 .params(row.getObject("id", UUID.class), person).query(Told.class).list(),
+                        role != Role.PROVIDER ? List.of() : db.sql("SELECT text, photo_id, at FROM case_evidence WHERE case_id = ? AND role = 'CLIENT' ORDER BY at, id")
+                                .param(row.getObject("id", UUID.class)).query(Told.class).list(),
                         row.getString("outcome") == null ? null : new Decision(row.getInt("refund_kes"), row.getString("decision"), instant(row.getTimestamp("closed_at")))))
                 .optional().orElse(null);
     }

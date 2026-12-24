@@ -51,6 +51,10 @@ public class SecretsCheck implements InitializingBean {
             if (environment.getProperty("app.web.allowed-origins", "").contains("*")) {
                 problems.add("app.web.allowed-origins must list exact addresses, without *");
             }
+            // 0700 000 000 was only a sample in the drawings. People in trouble must reach somebody.
+            if (com.tasker.account.PhoneNumbers.find(environment.getProperty("app.support-phone", "")).filter(phone -> !phone.equals("+254700000000")).isEmpty()) {
+                problems.add("app.support-phone must be our real support number");
+            }
             for (String name : REQUIRED) {
                 String value = environment.getProperty(name, "");
                 if (value.isBlank()) {

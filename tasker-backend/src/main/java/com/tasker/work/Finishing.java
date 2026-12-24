@@ -1,7 +1,6 @@
 package com.tasker.work;
 
 import com.tasker.admin.AdminActions;
-import com.tasker.exception.ApiException;
 import com.tasker.job.JobAccess;
 import com.tasker.job.JobAccess.Opened;
 import com.tasker.job.JobMessages;
@@ -68,10 +67,9 @@ public class Finishing {
             throw new org.springframework.security.access.AccessDeniedException("Admins finish a job with a reason, elsewhere");
         }
         access.check(opened, JobStep.FINISH);
-        if (photo == null || photo.length == 0) {
-            throw ApiException.invalid("file", "Add a photo of the finished work.");
+        if (photo != null && photo.length > 0) { // always optional (A-32)
+            photos.addFor(opened, "FINISH", photo);
         }
-        photos.addFor(opened, "FINISH", photo);
         end(opened);
         return views.view(opened);
     }

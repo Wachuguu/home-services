@@ -61,6 +61,9 @@ public class Confirming {
         if (opened.job().getFrozenAt() != null) {
             throw JobAccess.frozen();
         }
+        if (cases.hasSafety(jobId)) {
+            throw new com.tasker.exception.ApiException(org.springframework.http.HttpStatus.CONFLICT, "WAITING_FOR_TEAM", "The payment is on hold. We'll call you first.");
+        }
         pay(opened, JobStep.CONFIRM, firstName(opened.job().getClient()) + " confirmed the ");
         return views.view(opened);
     }
@@ -94,7 +97,7 @@ public class Confirming {
     void remind(UUID jobId) {
         Opened opened = access.lockForSystem(jobId);
         Job job = opened.job();
-        if (job.getStatus() != JobStatus.AWAITING_CONFIRMATION || cases.isAboutMoney(jobId)) return;
+        if (job.getStatus() != JobStatus.AWAITING_CONFIRMATION || cases.isAboutMoney(jobId) || cases.hasSafety(jobId)) return;
         int due = remindersDue(job);
         if (due <= job.getRemindersSent()) return;
         job.setRemindersSent(due);

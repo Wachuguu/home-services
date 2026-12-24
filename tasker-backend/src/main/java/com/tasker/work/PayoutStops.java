@@ -16,7 +16,7 @@ import java.util.UUID;
 /** Why a silent client is not enough to pay the provider (docs/FLOWS.md, section 6). An admin looks first. */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
-public class PayoutStops {
+public class PayoutStops implements com.tasker.job.PayoutForecast {
 
     public enum Reason { LOCATION, OPEN_CASE, FAST, NOT_INFORMED, NEW_PROVIDER, ADMIN }
 
@@ -44,6 +44,14 @@ public class PayoutStops {
         if (!evidence.isComplete(id)) reasons.add(Reason.NOT_INFORMED);
         if (isNew(job.getProvider().getId())) reasons.add(Reason.NEW_PROVIDER);
         return reasons;
+    }
+
+    /** The client who asks is informed by asking. */
+    @Override
+    public boolean willBeChecked(Job job) {
+        Set<Reason> reasons = of(job);
+        reasons.remove(Reason.NOT_INFORMED);
+        return !reasons.isEmpty();
     }
 
     /** Fewer than 3 different clients whose job was confirmed by the client, or fully approved by an admin (A-18). */

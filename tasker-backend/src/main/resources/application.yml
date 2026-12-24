@@ -26,6 +26,10 @@ spring:
 app:
   # Same as tasker-frontend/lib/core/config/brand.dart, which is where the name is changed.
   name: Zeidi
+  # Shown in the app for help. The server does not start without a real number.
+  support-phone: ${SUPPORT_PHONE:}
+  # Told when no second admin answers about a large decision. Empty: the first admin.
+  owner-phone: ${OWNER_PHONE:${ADMIN_PHONE:}}
   # Encrypts secrets and ID photos in the database. If it is lost, they cannot be read again.
   data-key: ${DATA_KEY:}
   jwt:

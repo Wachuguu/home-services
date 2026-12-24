@@ -45,8 +45,9 @@ Accepted for now (A-27). "Setting" means an admin can change it later without ne
 | Money | Revised quotes | One, before the client's final answer | yes |
 | Money | Paying a declined call-out fee | At once if the client confirms the visit when declining. Otherwise after 48 hours, with the same stops | yes |
 | Money | Provider arrives but leaves without quoting | An admin decides. Normally a refund | no |
-| Money | Large admin decisions | A refund or payout above KES 3,000 needs a second admin, or waits 24 hours with an SMS to the owner | yes |
-| Money | Payout after a provider changes their M-Pesa number | Held for 72 hours | yes |
+| Money | Large admin decisions | A refund or payout above KES 3,000 needs a second admin. With only one admin it waits 24 hours, with an SMS to the owner (A-31) | yes |
+| Money | A second admin does not answer | Reminder after 12 hours, SMS to the owner after 24. It never happens by itself (A-31) | yes |
+| Money | Payout after a provider changes their M-Pesa number | Held for 24 hours. An admin can set 12 to 48 (A-33) | yes |
 | Checks | Location mismatch at the code or "Client not available" | More than 1 km from the job, after allowing for the phone's own accuracy | yes |
 | Checks | Location mismatch at "I'm on my way" | More than 25 km from the job. The late fee then needs an admin | yes |
 | Checks | Location refused | Treated as missing | no |
@@ -338,6 +339,36 @@ All these numbers can be changed by an admin.
 **Look:** the logo files and screens in `docs/design/` are the reference for every client screen: colours, wording and the Nielsen heuristics shown there. They replace the earlier design canvas where the two differ. If a screen shows a different business rule, the rule in these documents wins and the difference is raised with the owner.
 **Final logo:** a sharp Z called "the strike", on the main colour #0B3B3C. A Z with a plus sign is the old one.
 **Reference:** [design/DESIGN.md](design/DESIGN.md) wins for look and wording. The business rules in these documents win for behaviour. The sample line "Achieng is on her way" becomes "Achieng is on the way", because messages never say "he" or "she" (SYS-04).
+
+### A-30 "I felt unsafe" is private (25 December 2026)
+**Decision:** the client can choose "I felt unsafe" for any booked job, also after it ended. 999 and 112 stand at the top.
+- Only our team sees it. The provider is never told, sees no difference in the app and gets no reason. No SMS goes to the client, because someone may be looking at that phone.
+- All admins get an SMS at once, without details. The report is first in the queue.
+- The payment waits. After 48 hours the provider sees the same "Payment check" as for any other check.
+- The report is decided first. The client's photos and words about it are never shown to the provider.
+**For every other problem** the provider sees the client's words and photos, so that the provider can answer. The app says this before the client adds anything. The provider's own words and photos go only to our team.
+
+### A-31 A second admin must really agree (25 December 2026)
+**Decision:** when there are two or more admins, a large decision never happens by silence. The other admins are reminded, then the owner is told. The name of the admin who asked is shown. With one admin, the 24-hour wait stays, because nobody else could agree.
+**Replaces:** "or waits 24 hours" for teams with a second admin.
+
+### A-32 Photos are always optional (25 December 2026)
+**Decision:** a missing photo never blocks "I'm finished" or a payment. This replaces "finished, with a photo". A changed size and extra labour still need one, because the client pays more on the strength of it.
+
+### A-33 A payout number that is lost (25 December 2026)
+**Decision:** changing the payout number normally needs the password and a code sent to the old number. Someone who no longer has that number sends a photo of the ID and a selfie instead, and the code goes to the new number. An admin compares the ID with the selfie and with the name of the account.
+- No payout is sent before an admin has approved it, and then 24 hours pass, not 72.
+- The photos are deleted 7 days after the decision.
+
+### A-34 Short screens (25 December 2026)
+**Decision:** each client and provider screen shows one question or fact, one main button and one second button, in at most 25 words. The amount, the deadline and the way to report a problem always stay. Everything else is behind "See details" or "Why?". The provider never sees an accusation or the real reason for a check, except that the first 3 payments of a new provider are checked.
+- The client is not told that the payment is automatic when it will be checked first.
+
+### A-35 Sending money again (25 December 2026)
+**Decision:** when M-Pesa refuses a payout or refund, the admin sees what the code means in plain words and what to do. "Send again" is offered only when it can work. Code 2001 means that M-Pesa refused our own user name or password, so sending again is refused until an admin says that this is repaired. The meanings come from Safaricom's pages "Business To Customer" and "Reversal", read on 25 December 2026.
+
+### A-36 The support number (25 December 2026)
+**Decision:** 0700 000 000 is a placeholder. The server refuses to start outside development until the real number is set.
 
 ## Technical decisions
 

@@ -29,6 +29,8 @@ public class PaymentController {
 
     record PayBody(@NotNull UUID chargeId, @NotBlank(message = "Enter the M-Pesa number that pays.") String phoneNumber) {}
     record ReasonBody(@NotBlank(message = "Write a reason.") @Size(max = 500) String reason) {}
+    /** @param fixed our own M-Pesa account was repaired */
+    record RetryBody(@NotBlank(message = "Write a reason.") @Size(max = 500) String reason, Boolean fixed) {}
 
     private static final int LONGEST_MESSAGE = 20_000;
 
@@ -126,8 +128,8 @@ public class PaymentController {
 
     @PostMapping("/admin/refunds/{id}/retry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void retry(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
-        refunds.retry(id, admin.getId(), body.reason());
+    void retry(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid RetryBody body) {
+        refunds.retry(id, admin.getId(), body.reason(), Boolean.TRUE.equals(body.fixed()));
     }
 
     @GetMapping("/admin/payouts")
@@ -143,8 +145,8 @@ public class PaymentController {
 
     @PostMapping("/admin/payouts/{id}/retry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void retryPayout(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
-        payouts.retry(id, admin.getId(), body.reason());
+    void retryPayout(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid RetryBody body) {
+        payouts.retry(id, admin.getId(), body.reason(), Boolean.TRUE.equals(body.fixed()));
     }
 
     /** What the nightly check could not explain. */

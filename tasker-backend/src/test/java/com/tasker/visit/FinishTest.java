@@ -27,10 +27,21 @@ class FinishTest extends WorkTestBase {
         assertThat(status()).isEqualTo("AWAITING_CONFIRMATION");
     }
 
+    /** Photos are always optional (A-32). */
     @Test
-    void onlyTheProviderAndOnlyWithAPhoto() throws Exception {
+    void finishingWorksWithoutAPhoto() throws Exception {
         started(2500, "FIXED");
-        assertThat(finish(false).getStatus()).isEqualTo(400);
+        assertThat(finish(false).getStatus()).isEqualTo(200);
+        assertThat(status()).isEqualTo("AWAITING_CONFIRMATION");
+        assertThat(view(amina, "work.finish.photoId")).isNull();
+        assertThat(post("confirm", amina, null).getStatus()).isEqualTo(200);
+        assertThat(payout()).isEqualTo(2250);
+    }
+
+    @Test
+    void onlyTheProvider() throws Exception {
+        started(2500, "FIXED");
+        
         assertThat(form("finish", amina, true, Map.of()).getStatus()).isEqualTo(403);
         assertThat(finish(true).getStatus()).isEqualTo(200);
         assertThat(finish(true).getStatus()).as("the same tap again").isEqualTo(200);

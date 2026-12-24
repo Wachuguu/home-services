@@ -8,6 +8,7 @@ spring:
     locations: classpath:db/migration,classpath:db/dev
 
 app:
+  support-phone: ${SUPPORT_PHONE:0700 000 000}
   data-key: ${DATA_KEY:development-only-not-a-data-key-0123456789}
   jwt:
     secret: ${JWT_SECRET:development-only-not-a-secret-0123456789}

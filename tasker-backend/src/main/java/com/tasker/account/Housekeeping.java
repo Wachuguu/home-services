@@ -13,8 +13,10 @@ public class Housekeeping {
     private final Codes codes;
     private final Attempts attempts;
     private final ProviderApplications applications;
+    private final com.tasker.provider.PayoutNumberChecks numbers;
 
-    public Housekeeping(Sessions sessions, Codes codes, Attempts attempts, ProviderApplications applications) {
+    public Housekeeping(Sessions sessions, Codes codes, Attempts attempts, ProviderApplications applications, com.tasker.provider.PayoutNumberChecks numbers) {
+        this.numbers = numbers;
         this.applications = applications;
         this.sessions = sessions;
         this.codes = codes;
@@ -28,5 +30,6 @@ public class Housekeeping {
         codes.deleteOld();
         attempts.deleteOld();
         applications.deleteOldPhotos();
+        numbers.deleteOldPhotos();
     }
 }

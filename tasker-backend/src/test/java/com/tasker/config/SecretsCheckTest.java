@@ -23,6 +23,7 @@ class SecretsCheckTest {
             .withProperty("mpesa.passkey", "pk-1")
             .withProperty("mpesa.shortcode", "174379")
             .withProperty("mpesa.initiator-name", "in-1")
+            .withProperty("app.support-phone", "0722 123 456")
             .withProperty("mpesa.security-credential", "sc-1")
             .withProperty("mpesa.callback-base-url", "https://api.example.co.ke")
             .withProperty("mpesa.base-url", "https://sandbox.safaricom.co.ke");
@@ -67,6 +68,15 @@ class SecretsCheckTest {
         settings.setActiveProfiles("dev");
         settings.setProperty("mpesa.base-url", address);
         assertThatThrownBy(this::check).hasMessageContaining("mpesa.base-url");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0700 000 000", "0700000000", "+254700000000", "call us"})
+    void refusesToOpenWithoutARealSupportNumber(String phone) {
+        settings.setProperty("app.support-phone", phone);
+        assertThatThrownBy(this::check).hasMessageContaining("app.support-phone");
+        settings.setActiveProfiles("dev");
+        assertThatCode(this::check).doesNotThrowAnyException();
     }
 
     @Test

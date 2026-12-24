@@ -36,8 +36,11 @@ public class CatalogueController {
 
     private final Catalogue catalogue;
     private final Settings settings;
+    private final String supportPhone;
 
-    public CatalogueController(Catalogue catalogue, Settings settings) {
+    public CatalogueController(Catalogue catalogue, Settings settings,
+                               @org.springframework.beans.factory.annotation.Value("${app.support-phone:}") String supportPhone) {
+        this.supportPhone = supportPhone;
         this.catalogue = catalogue;
         this.settings = settings;
     }
@@ -50,6 +53,12 @@ public class CatalogueController {
     @GetMapping("/services/{id}")
     PublicService service(@PathVariable int id) {
         return catalogue.visibleService(id);
+    }
+
+    /** The number for help, also without an account. */
+    @GetMapping("/support")
+    java.util.Map<String, String> support() {
+        return java.util.Map.of("phone", supportPhone);
     }
 
     @GetMapping("/areas")

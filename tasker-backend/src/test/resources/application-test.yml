@@ -1,5 +1,6 @@
 # Only for automated tests. The database address comes from the test container.
 app:
+  support-phone: "0722 123 456"
   background-work: false
   data-key: only-for-automated-tests-never-used-anywhere-else
   jwt:

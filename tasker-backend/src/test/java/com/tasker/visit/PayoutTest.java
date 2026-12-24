@@ -186,7 +186,7 @@ class PayoutTest extends WorkTestBase {
         sms.reset();
         assertThat(number(mary, "0711000044", People.PASSWORD, code).getStatus()).isEqualTo(200);
         assertThat(earnings("payoutNumber")).isEqualTo("0711 ••• 044");
-        assertThat(smsTo(MARY)).as("the old number is told").contains("0711 ••• 044").contains("72 hours");
+        assertThat(smsTo(MARY)).as("the old number is told").contains("0711 ••• 044").contains("24 hours");
     }
 
     @Test
@@ -196,16 +196,111 @@ class PayoutTest extends WorkTestBase {
     }
 
     @Test
-    void nothingIsSentFor72HoursAfterANewNumber() throws Exception {
+    void nothingIsSentFor24HoursAfterANewNumber() throws Exception {
         confirmed();
         assertThat(number(mary, "0711000044", People.PASSWORD, codeFor("0711000044")).getStatus()).isEqualTo(200);
         payouts.run();
-        wait(Duration.ofHours(72).minusSeconds(1));
+        wait(Duration.ofHours(24).minusSeconds(1));
         assertThat(times()).isZero();
         assertThat(earnings("jobs[0].state")).isEqualTo("NEW_NUMBER");
         wait(Duration.ofSeconds(1));
         assertThat(times()).isEqualTo(1);
         assertThat(sent().to()).isEqualTo("+254711000044");
+    }
+
+    private MockHttpServletResponse lost(String phone, String code, boolean photos) throws Exception {
+        var call = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/me/payout-number/lost");
+        if (photos) {
+            call.file(new org.springframework.mock.web.MockMultipartFile("idPhoto", "a.jpg", "image/jpeg", photo()));
+            call.file(new org.springframework.mock.web.MockMultipartFile("selfie", "b.jpg", "image/jpeg", photo()));
+        }
+        call.param("phoneNumber", phone).param("password", People.PASSWORD).header("Authorization", "Bearer " + mary);
+        if (code != null) call.param("code", code);
+        return mvc.perform(call).andReturn().getResponse();
+    }
+
+    private String lostNumber() throws Exception {
+        assertThat(lost("0711000044", null, false).getStatus()).isEqualTo(202);
+        var found = java.util.regex.Pattern.compile("code: (\\d{6})").matcher(smsTo("+254711000044"));
+        assertThat(found.find()).as("the code goes to the new phone, because the old one is gone").isTrue();
+        String code = found.group(1);
+        assertThat(lost("0711000044", code, false).getStatus()).as("photos are needed").isEqualTo(400);
+        assertThat(lost("0711000055", code, true).getStatus()).as("the code is for the other number").isEqualTo(400);
+        sms.reset();
+        assertThat(lost("0711000044", code, true).getStatus()).isEqualTo(200);
+        return read(people.get("admin/queue", admin), "$[?(@.kind=='PAYOUT_NUMBER')].id").replaceAll("[^0-9a-f-]", "");
+    }
+
+    @Test
+    void aLostNumberNeedsAnAdminWhoComparesTheId() throws Exception {
+        confirmed();
+        String check = "admin/payout-numbers/" + lostNumber();
+        assertThat(smsTo(MARY)).as("the old number hears it at once").contains("0711 ••• 044");
+        assertThat(earnings("payoutNumber")).as("nothing changed yet").isEqualTo("0711 ••• 002");
+        assertThat(earnings("numberIsChecked")).isEqualTo("true");
+        assertThat(earnings("jobs[0].state")).isEqualTo("NEW_NUMBER");
+        wait(Duration.ofDays(3));
+        assertThat(times()).as("no money to a phone that Mary may not have").isZero();
+        admin = tokenOf(db.queryForObject("SELECT id FROM users WHERE role = 'ADMIN'", UUID.class));
+        assertThat(people.get(check, mary).getStatus()).isEqualTo(403);
+        assertThat(read(people.get(check, admin), "$.newNumber")).isEqualTo("+254711000044");
+        assertThat(people.get(check + "/files/ID", admin).getStatus()).isEqualTo(200);
+        assertThat(people.get(check + "/files/SELFIE", mary).getStatus()).isEqualTo(403);
+        assertThat(people.post(check + "/approve", admin, "{\"reason\":\"Same person\"}").getStatus()).as("the ID was not compared").isEqualTo(400);
+        assertThat(people.post(check + "/approve", admin, "{\"idChecked\":true,\"reason\":\"Same person\"}").getStatus()).isEqualTo(204);
+        assertThat(people.post(check + "/approve", admin, "{\"idChecked\":true,\"reason\":\"Again\"}").getStatus()).isEqualTo(409);
+        mary = tokenOf(maryId);
+        assertThat(earnings("payoutNumber")).isEqualTo("0711 ••• 044");
+        wait(Duration.ofHours(24).minusSeconds(1));
+        assertThat(times()).isZero();
+        wait(Duration.ofSeconds(1));
+        assertThat(sent().to()).isEqualTo("+254711000044");
+    }
+
+    @Test
+    void aRefusedNumberChangesNothing() throws Exception {
+        confirmed();
+        String check = "admin/payout-numbers/" + lostNumber();
+        assertThat(people.post(check + "/refuse", admin, "{\"reason\":\"Another person\"}").getStatus()).isEqualTo(204);
+        assertThat(earnings("numberIsChecked")).isEqualTo("false");
+        assertThat(earnings("newNumberHours")).as("shown before the change").isEqualTo("24");
+        payouts.run();
+        assertThat(sent().to()).isEqualTo(MARY);
+    }
+
+    // ---- what M-Pesa's codes mean
+
+    private String payout(String path) throws Exception {
+        return read(people.get("admin/payouts?status=FAILED", admin), "$[0]." + path);
+    }
+
+    /** The words and codes come from Safaricom's page about Business To Customer. */
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"1, AFTER_FIX", "2, NEVER", "3, NEVER", "4, TOMORROW", "8, NOW", "11, AFTER_FIX", "21, AFTER_FIX", "2001, AFTER_FIX", "2006, AFTER_FIX",
+            "2028, AFTER_FIX", "2040, NEW_NUMBER", "8006, AFTER_FIX", "SFC_IC0003, NEW_NUMBER", "777, AFTER_FIX"})
+    void sendingAgainIsOnlyOfferedWhenItCanWork(String code, String when) throws Exception {
+        confirmed();
+        payouts.run();
+        message("transfer", sent().token(), result(0, sent().id()).replace("\"ResultCode\":0", "\"ResultCode\":\"" + code + "\""));
+        assertThat(payout("advice.again")).isEqualTo(when);
+        assertThat(payout("advice.canSendNow")).isEqualTo(String.valueOf(when.equals("NOW")));
+        assertThat(payout("advice.meaning")).isNotBlank();
+        assertThat(payout("advice.whatToDo")).isNotBlank();
+        assertThat(admins("retry").getStatus()).isEqualTo(when.equals("NOW") ? 204 : 409);
+        MockHttpServletResponse fixed = people.post("admin/payouts/" + payoutId() + "/retry", admin, "{\"reason\":\"Settings corrected\",\"fixed\":true}");
+        assertThat(fixed.getStatus()).as("only something we can repair").isEqualTo(when.equals("AFTER_FIX") ? 204 : 409);
+        if (when.equals("TOMORROW")) {
+            at(clock.instant().plus(Duration.ofDays(1)));
+            admin = tokenOf(db.queryForObject("SELECT id FROM users WHERE role = 'ADMIN'", UUID.class));
+            assertThat(payout("advice.canSendNow")).isEqualTo("true");
+            assertThat(admins("retry").getStatus()).isEqualTo(204);
+        }
+        if (when.equals("NEW_NUMBER")) {
+            assertThat(smsTo(MARY)).as("Mary can solve it").contains("another number");
+            db.update("UPDATE users SET payout_phone = '+254711000044' WHERE id = ?", maryId);
+            assertThat(payout("advice.canSendNow")).isEqualTo("true");
+            assertThat(admins("retry").getStatus()).isEqualTo(204);
+        }
     }
 
     // ---- earnings

@@ -38,7 +38,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
-This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J34 except `book-again`, `events` and `review`. For money: payments, refunds, payouts, earnings, the nightly check, and everything an admin decides. The app has no screens yet for confirming, problems and the admin's decisions: they are drawn, and wait for approval. The switch "SMS problems", evidence from an SMS link, and flags come in Group 8.
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J34 except `book-again`, `events` and `review`. For money: payments, refunds, payouts, earnings, the nightly check, and everything an admin decides. The switch "SMS problems", evidence from an SMS link, and flags come in Group 8.
 
 ### Public
 
@@ -51,6 +51,7 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST auth/password-reset` `{phoneNumber}`, `auth/password-reset/confirm` `{phoneNumber, code, newPassword, deviceId}` | The first always answers 202 with the same text |
 | `GET services` | Visible services, sizes, questions, and the lowest and highest current price in the area. No provider details |
 | `GET areas` | Names of the areas we serve, for a phone that gives no location |
+| `GET support` | `{phone}`, our own number |
 | `GET health` | Outside `/api/v1`, at `/actuator/health` |
 | `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed. Kinds: `stk`, `transfer`, `transfer-timeout`, `transfer-check` |
 | `POST links/{linkId}/opened` | Random ID, sent by the page once it is open. Evidence only, shows no job data |
@@ -66,7 +67,8 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `GET me/application`, `POST me/application` `{services, referees}`, `POST me/application/files` (`kind` = ID_FRONT, ID_BACK or SELFIE, and `file`) | provider |
 | `GET me/prices`, `PUT me/prices` | provider |
 | `PUT me/availability` | provider |
-| `PUT me/payout-number` `{phoneNumber, password, code}` | provider. Without `code`: 202, and an SMS code is sent. With it: 200, and payouts wait 72 hours |
+| `PUT me/payout-number` `{phoneNumber, password, code}` | provider. Without `code`: 202, and an SMS code is sent. With it: 200, and payouts wait 24 hours |
+| `POST me/payout-number/lost` as a form: `phoneNumber`, `password`, `idPhoto`, `selfie`, `code` | provider without the old number. Without `code`: 202, and a code goes to the new number. With it: 200, and an admin decides |
 | `GET me/requests`, `GET me/earnings` | provider |
 | `GET me/cases`, `POST me/cases/{id}/reply` | the person named in the case |
 
@@ -107,12 +109,12 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs/{id}/changes/{cid}/withdraw` | whoever sent it | J18 |
 | `POST jobs/{id}/return-visit` `{time}`, `return-visit/accept`, `return-visit/decline` | either proposes, the other answers | J20, J21 |
 | `POST jobs/{id}/no-parts` | client | J23 |
-| `POST jobs/{id}/finish` | job's provider, with a photo | J25 |
+| `POST jobs/{id}/finish` | job's provider. A photo (`file`) is optional | J25 |
 | `POST jobs/{id}/more-work` | client, hourly | J26 |
 | `POST jobs/{id}/report-request` | job's provider | unreasonable request, admin case |
 | `POST jobs/{id}/confirm` | client | J27 |
-| `POST jobs/{id}/problem` `{reason}` | client | J30 |
-| `POST jobs/{id}/evidence` as a form: `text` or `file` | client, job's provider | While `problem.evidenceUntil` has not passed. Up to 5 photos each. Each side sees only its own |
+| `POST jobs/{id}/problem` `{kind, reason}` | client | J30. `kind`: `NOT_FINISHED`, `BROKEN`, `CASH`, `UNSAFE` or `OTHER`. Only `OTHER` needs a reason. `UNSAFE` works for every booked job (`canSayUnsafe`), changes no status and is never shown to the provider |
+| `POST jobs/{id}/evidence` as a form: `text` or `file` | client, job's provider | While `problem.evidenceUntil` has not passed. Up to 5 photos each. The provider also sees the client's (`problem.theirs`), except about safety. The provider's own go only to our team |
 | `POST jobs/{id}/review` | client, completed | |
 | `POST jobs/{id}/photos` (`file`), `DELETE jobs/{id}/photos/{photoId}` | client, while REQUESTED | Up to 5. Location data is removed. Later groups add photos of the visit |
 | `GET jobs/{id}/photos/{photoId}` | client, asked or chosen provider, admin. Not the provider after a cancellation | The IDs are in `photos` of the job |
@@ -123,12 +125,13 @@ Admin login needs a second factor. Every action needs a reason and is recorded.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET admin/queue` | Everything that waits for an admin, earliest deadline first: cases, approvals, unclear payments, refunds and payouts that did not arrive, differences, applications, and open jobs of suspended providers |
+| `GET admin/queue` | Everything that waits for an admin, earliest deadline first: cases, approvals, unclear payments, refunds and payouts that did not arrive, differences, applications, lost payout numbers, and open jobs of suspended providers. Safety reports come first |
 | `GET admin/cases`, `admin/cases/{id}` | Open cases, and everything about one |
 | `POST admin/cases/{id}/contact-attempts` `{reached, note}` | Record a try to reach the client. Two are needed before a held payout is paid, or one that reached the client |
 | `POST admin/cases/{id}/ask-evidence` | For a held payout: both sides get 24 hours. Needed before any refund |
 | `POST admin/cases/{id}/decide` `{outcome, refundKes, newTime, reason}`. `newTime` only for rebooking. For a held payout or a problem `outcome` is `SETTLE`, with the refund from 0 to all of it | J12, J13, J17, J24, J29, J31 |
-| `GET admin/approvals`, `POST admin/approvals/{id}/approve`, `refuse` `{reason}` | Second admin, never the same person. Without an answer it happens after 24 hours |
+| `GET admin/approvals`, `POST admin/approvals/{id}/approve`, `refuse` `{reason}` | Second admin, never the same person. `runsAt` is empty when there are two or more admins: then it waits until someone answers |
+| `GET admin/payout-numbers/{id}`, `/files/{ID or SELFIE}`, `POST .../approve` `{idChecked, reason}`, `.../refuse` `{reason}` | A provider who lost the old number |
 | `POST admin/jobs/{id}/arrive`, `finish`, `problem`, `cancel` | J9, J22, J25, J30, J32, J33 |
 | `POST admin/jobs/{id}/code/unlock` | Makes a new code |
 | `POST admin/jobs/{id}/freeze`, `unfreeze` | While frozen: no automatic completion, payout or refund |
@@ -141,7 +144,7 @@ Admin login needs a second factor. Every action needs a reason and is recorded.
 | `GET admin/payments`, `payouts`, `refunds` | |
 | `POST admin/payments/{id}/recheck`, `admin/payouts/{id}/recheck`, `admin/refunds/{id}/recheck` | Ask M-Pesa again about an unclear result |
 | `POST admin/payments/{id}/mark-failed` | Only in REVIEW, after checking the M-Pesa statement |
-| `POST admin/payouts/{id}/retry`, `admin/refunds/{id}/retry` | Only after a confirmed failure |
+| `POST admin/payouts/{id}/retry`, `admin/refunds/{id}/retry` `{reason, fixed}` | Only after a confirmed failure, and only when it can work: see `advice` in the lists. `fixed` says that our own M-Pesa account was repaired. Otherwise 409 `CANNOT_WORK_...` |
 
 ## 3. Who can do what on a job
 

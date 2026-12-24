@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** DISP-01, DONE-03, ADM-01, ADM-05 and ADM-06: problems, held payouts and what admins decide. */
 class ProblemTest extends WorkTestBase {
 
-    private static final String REPORT = "{\"reason\":\"The kitchen was not cleaned\"}";
+    private static final String REPORT = "{\"kind\":\"NOT_FINISHED\",\"reason\":\"The kitchen was not cleaned\"}";
 
     @Autowired Payouts payouts;
     @Autowired Refunds refunds;
@@ -97,6 +97,7 @@ class ProblemTest extends WorkTestBase {
         assertThat(cases("DISPUTE")).isEqualTo(1);
         assertThat(smsTo(MARY)).contains("problem").contains("24 hours");
         assertThat(view(mary, "problem.reason")).isEqualTo("The kitchen was not cleaned");
+        assertThat(view(mary, "problem.kind")).isEqualTo("NOT_FINISHED");
         assertThat(view(mary, "problem.evidenceUntil")).isEqualTo("2027-01-07T10:00:00Z");
         assertThat(view(amina, "problem.decideBy")).isEqualTo("2027-01-09T10:00:00Z");
         assertThat(post("confirm", amina, null).getStatus()).isEqualTo(409);
@@ -173,11 +174,32 @@ class ProblemTest extends WorkTestBase {
         assertThat(smsTo(AMINA)).contains("24 hours");
     }
 
+    @ParameterizedTest
+    @CsvSource({"NOT_FINISHED, 200", "BROKEN, 200", "CASH, 200", "OTHER, 400", "NONSENSE, 400"})
+    void aQuickChoiceNeedsNoTypingExceptOther(String kind, int expected) throws Exception {
+        finished();
+        assertThat(post("problem", amina, "{\"kind\":\"" + kind + "\"}").getStatus()).isEqualTo(expected);
+        assertThat(status()).isEqualTo(expected == 200 ? "DISPUTED" : "AWAITING_CONFIRMATION");
+    }
+
+    @Test
+    void theClientKnowsBeforehandThatOurTeamChecksThePayout() throws Exception {
+        finished();
+        assertThat(view(amina, "work.payday.willBeChecked")).as("Mary is new").isEqualTo("true");
+        assertThat(view(mary, "work.payday.willBeChecked")).as("never says why or that").isEqualTo("false");
+        confirmedJobs(3, 3, "CONFIRM", "CLIENT");
+        assertThat(view(amina, "work.payday.willBeChecked")).isEqualTo("false");
+    }
+
     // ---- evidence
 
     @Test
     void bothSidesHave24Hours() throws Exception {
         disputed();
+        assertThat(tell(mary, null, true).getStatus()).isEqualTo(200);
+        String marys = view(mary, "problem.mine[0].photoId");
+        assertThat(people.get("jobs/" + job + "/photos/" + marys, amina).getStatus()).as("the provider's photos are only for our team").isEqualTo(404);
+        db.update("DELETE FROM case_evidence");
         assertThat(tell(mary, null, false).getStatus()).as("nothing in it").isEqualTo(400);
         assertThat(tell(mary, "There was no water after 12:00", false).getStatus()).isEqualTo(200);
         assertThat(tell(amina, null, true).getStatus()).isEqualTo(200);
@@ -188,8 +210,13 @@ class ProblemTest extends WorkTestBase {
         String photo = view(amina, "problem.mine[0].photoId");
         assertThat(people.get("jobs/" + job + "/photos/" + photo, amina).getStatus()).isEqualTo(200);
         assertThat(people.get("jobs/" + job + "/photos/" + photo, admin).getStatus()).isEqualTo(200);
-        assertThat(people.get("jobs/" + job + "/photos/" + photo, mary).getStatus()).isEqualTo(404);
-        assertThat(read(people.get("admin/cases/" + caseId(), admin), "$.evidence.length()")).isEqualTo("2");
+        assertThat(people.get("jobs/" + job + "/photos/" + photo, mary).getStatus()).as("the provider must be able to answer").isEqualTo(200);
+        assertThat(view(mary, "problem.theirs[0].photoId")).isEqualTo(photo);
+        at(clock.instant().plusSeconds(60));
+        tell(amina, "The kitchen floor is wet", false);
+        assertThat(view(mary, "problem.theirs[1].text")).as("words too").isEqualTo("The kitchen floor is wet");
+        assertThat(view(amina, "problem.theirs.length()")).isEqualTo("0");
+        assertThat(read(people.get("admin/cases/" + caseId(), admin), "$.evidence.length()")).isEqualTo("3");
         assertThat(error(settle(0))).as("they can still write").isEqualTo("WAITING_FOR_ANSWER");
         at(TEN.plus(Duration.ofHours(27)).minusSeconds(1));
         assertThat(tell(mary, "One more thing", false).getStatus()).isEqualTo(200);
@@ -291,6 +318,33 @@ class ProblemTest extends WorkTestBase {
         assertThat(balance().held()).isEqualTo(4000);
         later(Duration.ofSeconds(1));
         assertThat(balance()).isEqualTo(new Ledger.Balance(4000, 500, 0, 0, 3150, 350, 0));
+    }
+
+    @Test
+    void withTwoAdminsSilenceIsNeverAYes() throws Exception {
+        started(4000, "FIXED");
+        finish();
+        post("problem", amina, REPORT);
+        later(Duration.ofHours(24));
+        String second = secondAdmin();
+        assertThat(settle(500).getStatus()).isEqualTo(202);
+        assertThat(read(people.get("admin/approvals", admin), "$[0].askedByName")).isEqualTo(db.queryForObject("SELECT full_name FROM users WHERE phone_number = '+254711000009'", String.class));
+        assertThat(read(people.get("admin/approvals", admin), "$[0].runsAt")).as("never by itself").isNull();
+        assertThat(read(people.get("admin/queue", admin), "$[?(@.kind=='APPROVAL')].name")).contains(db.queryForObject("SELECT full_name FROM users WHERE phone_number = '+254711000009'", String.class));
+        sms.reset();
+        later(Duration.ofHours(12).minusSeconds(1));
+        assertThat(sms.messages()).isEmpty();
+        later(Duration.ofSeconds(1));
+        later(Duration.ofMinutes(5));
+        assertThat(sms.messages()).as("one reminder, only to the other admin").singleElement().extracting("phoneNumber").isEqualTo("+254711000019");
+        sms.reset();
+        later(Duration.ofHours(12));
+        later(Duration.ofHours(1));
+        assertThat(sms.messages()).as("then the owner, once").singleElement().extracting("phoneNumber").isEqualTo("+254711000009");
+        later(Duration.ofDays(30));
+        assertThat(balance().held()).isEqualTo(4000);
+        String approve = "admin/approvals/" + read(people.get("admin/approvals", admin), "$[0].id") + "/approve";
+        assertThat(people.post(approve, second, "{\"reason\":\"I agree\"}").getStatus()).isIn(200, 401);
     }
 
     private String secondAdmin() {

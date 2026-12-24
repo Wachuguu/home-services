@@ -91,6 +91,7 @@ Migrations are in `src/main/resources/db/migration`, and Flyway runs them at the
 | V17 | Confirming, the 48 hours, and how we know that the client was told |
 | V18 | Sending payouts, the payout number, freezing, and what the nightly check found |
 | V19 | Problems, what both sides tell, tries to reach the client, and decisions |
+| V20 | Quick choices for a problem, safety reports, reminders for the second admin, M-Pesa's codes, and lost payout numbers |
 
 Some rules live in the database itself, so two people tapping at the same moment cannot break them: one open request per job, one open question per job, one price per size, and records that cannot be edited.
 

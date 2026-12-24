@@ -81,6 +81,20 @@ class ClientAbsentTest extends VisitTestBase {
     }
 
     @Test
+    void theAdminSeesHowLongMaryWaited() throws Exception {
+        minutesAfterTen(2);
+        nobodyHere();
+        post("client-not-available/call-tapped", mary, null);
+        minutesAfterTen(19);
+        post("client-not-available/submit", mary, null);
+        MockHttpServletResponse seen = people.get("admin/cases/" + caseId(), admin);
+        assertThat(read(seen, "$.arrivedAt")).isEqualTo("2027-01-06T07:02:00Z");
+        assertThat(read(seen, "$.leftAt")).isEqualTo("2027-01-06T07:19:00Z");
+        assertThat(read(seen, "$.waitedMinutes")).isEqualTo("17");
+        assertThat(read(seen, "$.awardKes")).as("for the trip").isEqualTo("300");
+    }
+
+    @Test
     void theRightCodeClosesTheReport() throws Exception {
         reported();
         assertThat(arrive(code(), AT_THE_DOOR).getStatus()).isEqualTo(200);

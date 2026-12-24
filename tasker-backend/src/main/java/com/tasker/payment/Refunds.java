@@ -24,7 +24,9 @@ public class Refunds extends Transfers {
     public enum State { WAITING, SENT, DELAYED, DONE }
     public record RefundView(UUID id, State state, int amountKes, String phoneNumber, String receipt, Instant createdAt) {}
     public record AdminRefund(UUID id, UUID jobId, UUID paymentId, String client, String phoneNumber, int amountKes, String status, String reason,
-                              int tries, String method, String problem, Instant createdAt) {}
+                              int tries, String method, String problem, Instant createdAt, MpesaCodes.Advice advice) {}
+    private record Row(UUID id, UUID jobId, UUID paymentId, String client, String phoneNumber, int amountKes, String status, String reason, int tries, String method,
+                       String problem, Instant createdAt) {}
 
     private final JobAccess access;
     private final Ledger ledger;
@@ -83,6 +85,7 @@ public class Refunds extends Transfers {
                         + "JOIN users u ON u.id = p.client_id LEFT JOIN LATERAL (SELECT number, method, problem FROM refund_attempts "
                         + "WHERE refund_id = r.id ORDER BY number DESC LIMIT 1) a ON true "
                         + "WHERE (:status::text IS NULL OR r.status = :status) ORDER BY r.created_at DESC, r.id LIMIT 100")
-                .param("status", status, java.sql.Types.VARCHAR).query(AdminRefund.class).list();
+                .param("status", status, java.sql.Types.VARCHAR).query(Row.class).list().stream().map(r -> new AdminRefund(r.id(), r.jobId(), r.paymentId(), r.client(), r.phoneNumber(), r.amountKes(),
+                        r.status(), r.reason(), r.tries(), r.method(), r.problem(), r.createdAt(), r.status().equals("FAILED") ? advice(r.id()) : null)).toList();
     }
 }
