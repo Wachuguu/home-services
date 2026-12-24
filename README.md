@@ -70,6 +70,14 @@ flutter run --profile -d web-server --web-port 3000   # or: open http://localhos
 ```
 On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/v1/`.
 
+### Run it as an installable website (PWA)
+The commands above are for developing. To install it and open it without internet, build the finished website (needs Node.js and Python 3). Keep the database and server running, then in the project folder:
+```bash
+scripts/build-web.sh --dart-define=API_BASE_URL=http://localhost:8080/api/v1/
+python3 -m http.server 3000 --bind 127.0.0.1 --directory tasker-frontend/build/web
+```
+Open <http://localhost:3000> in Chrome and choose the install icon in the address bar. This works on this computer only: a phone needs the website on an `https` address.
+
 ### 4. Test accounts
 Log in with the phone number. All passwords are `password123`. SMS codes appear in the server's window.
 * **Client**: `0711111111`
