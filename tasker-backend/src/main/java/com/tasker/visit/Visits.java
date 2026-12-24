@@ -78,13 +78,16 @@ public class Visits {
             }
             access.check(opened, JobStep.SET_OFF);
             Visit visit = visits.of(jobId).orElseThrow(JobRules::notNow);
+            if (visit.setOffAt() != null) {
+                return views.view(opened); // the same tap again, on a return visit
+            }
             int minutes = settings.get("set_off_before_minutes");
             if (clock.instant().isBefore(job.getStartsAt().minus(Duration.ofMinutes(minutes)))) {
                 throw new ApiException(HttpStatus.CONFLICT, "TOO_EARLY", "You can set off from " + minutes + " minutes before the booked time.");
             }
             places.check(visit, Moment.SET_OFF, location);
             visits.setOff(visit);
-            access.move(opened, JobStep.SET_OFF, JobStatus.ON_THE_WAY);
+            access.move(opened, JobStep.SET_OFF, job.getStatus() == JobStatus.RETURN_DUE ? JobStatus.RETURN_DUE : JobStatus.ON_THE_WAY);
             messages.sms(job.getClient(), firstName(job.getProvider()) + " is on the way. Your start code is in Zeidi. Give it only at your door.");
             return views.view(opened);
         });
@@ -129,7 +132,7 @@ public class Visits {
     private void start(Opened opened, Visit visit) {
         Job job = opened.job();
         visits.arrived(visit, opened.role() == Role.ADMIN);
-        access.move(opened, JobStep.ARRIVE, job.getPricingType() == PricingType.QUOTE ? JobStatus.INSPECTING : JobStatus.IN_PROGRESS);
+        access.move(opened, JobStep.ARRIVE, job.getPricingType() == PricingType.QUOTE && job.getStatus() != JobStatus.RETURN_DUE ? JobStatus.INSPECTING : JobStatus.IN_PROGRESS);
         String name = firstName(job.getProvider());
         messages.sms(job.getClient(), name + " has arrived. If " + name + " is not with you, open Zeidi and tap Report a problem.");
     }

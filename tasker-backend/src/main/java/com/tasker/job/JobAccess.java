@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +38,10 @@ public class JobAccess {
 
     /** Everything else waits until M-Pesa's result is known (docs/FLOWS.md, "In flight"). */
     private static final Set<JobStep> DURING_A_PAYMENT = EnumSet.of(JobStep.PAY, JobStep.REPORT_PROBLEM, JobStep.REVIEW);
+
+    /** These wait for a payment on its way, but not for long. Money that comes later goes back. */
+    private static final Set<JobStep> WAITS_A_MOMENT = EnumSet.of(JobStep.FINISH, JobStep.ANSWER_CHANGE, JobStep.DECLINE_QUOTE);
+    public static final Duration WAIT_FOR_PAYMENT = Duration.ofMinutes(3);
 
     private final JobRepository jobs;
     private final JdbcClient db;
@@ -73,7 +79,7 @@ public class JobAccess {
 
     public Opened check(Opened opened, JobStep step) {
         JobRules.check(opened.job().getStatus(), step, opened.role(), opened.job().getPricingType());
-        if (!DURING_A_PAYMENT.contains(step) && paymentOnItsWay(opened.job().getId())) {
+        if (!DURING_A_PAYMENT.contains(step) && (WAITS_A_MOMENT.contains(step) ? newPaymentOnItsWay(opened.job().getId()) : paymentOnItsWay(opened.job().getId()))) {
             throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_CHECKING",
                     "A payment for this job is on its way. Wait until we know the result, then try again.");
         }
@@ -140,9 +146,21 @@ public class JobAccess {
     }
 
     /** Sent to M-Pesa, and the result is not known yet. */
-    boolean paymentOnItsWay(UUID jobId) {
+    public boolean paymentOnItsWay(UUID jobId) {
         return db.sql("SELECT count(*) FROM payment_attempts WHERE job_id = ? AND status IN ('CREATED', 'PENDING', 'UNKNOWN', 'REVIEW')")
                 .param(jobId).query(Integer.class).single() > 0;
+    }
+
+    /** Not older than the longest wait. */
+    public boolean newPaymentOnItsWay(UUID jobId) {
+        Instant since = clock.instant().minus(WAIT_FOR_PAYMENT);
+        return db.sql("SELECT count(*) FROM payment_attempts WHERE job_id = ? AND status IN ('CREATED', 'PENDING', 'UNKNOWN', 'REVIEW') AND created_at > ?")
+                .params(jobId, Timestamp.from(since)).query(Integer.class).single() > 0;
+    }
+
+    /** What the server itself does after a confirmed payment or an agreement. */
+    public static Opened asSystem(Opened opened) {
+        return new Opened(opened.job(), Role.SYSTEM, null);
     }
 
     private static boolean is(User user, UserPrincipal person) {

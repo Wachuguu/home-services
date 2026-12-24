@@ -35,7 +35,7 @@ public class JobViews {
                        String area, String estate, String landmark, Integer distanceKm,
                        Person client, Provider provider, Integer unitPriceKes, Integer priceKes, Integer youGetKes,
                        Invitation invitation, Instant payBy, List<Asked> questions, List<Question> canAsk,
-                       Set<JobStep> steps, List<UUID> photos, Visit visit, Instant createdAt) {}
+                       Set<JobStep> steps, List<UUID> photos, Visit visit, WorkViews.Work work, Instant createdAt) {}
     /**
      * The latest visit of a paid job. Never contains the code.
      * @param noShowFrom      when the client can report that nobody came
@@ -66,10 +66,12 @@ public class JobViews {
     private final JdbcClient db;
     private final Catalogue catalogue;
     private final JobPhotos photos;
+    private final WorkViews works;
     private final Settings settings;
     private final Clock clock;
 
-    JobViews(JdbcClient db, Catalogue catalogue, JobPhotos photos, Settings settings, Clock clock) {
+    JobViews(JdbcClient db, Catalogue catalogue, JobPhotos photos, WorkViews works, Settings settings, Clock clock) {
+        this.works = works;
         this.settings = settings;
         this.clock = clock;
         this.photos = photos;
@@ -92,6 +94,7 @@ public class JobViews {
                 .params(job.getId(), opened.personId()).query(Integer.class).optional().orElse(null);
         Integer price = job.getPriceKes();
         Visit visit = role == Role.ASKED ? null : visit(job, role);
+        WorkViews.Work work = role == Role.ASKED ? null : works.of(job, role);
         return new View(job.getId(), job.getStatus(), job.getService().getId(), job.getService().getName(), job.getService().getIconName(),
                 job.getPricingType(), size(job.getSizeId()), job.getHours(), job.getStartsAt(), job.getDescription(),
                 db.sql("SELECT question, answer FROM job_answers WHERE job_id = ? ORDER BY question_id").param(job.getId()).query(Answer.class).list(),
@@ -101,9 +104,9 @@ public class JobViews {
                 job.getProvider() == null ? null : new Provider(job.getProvider().getId(), job.getProvider().getFullName(),
                         job.getProvider().getProfileImageUrl(), job.getProvider().getRating(), job.getProvider().getTotalReviews()),
                 job.getUnitPriceKes(), price,
-                worker && price != null && job.getPricingType() != PricingType.QUOTE ? price - price * job.getCommissionPercent() / 100 : null,
+                worker && price != null ? WorkViews.youGet(job) : null,
                 invitation, job.getPayBy(), questions, role == Role.ASKED ? canAsk(job) : List.of(),
-                steps(job, role, invitation, questions, visit), photos.visibleTo(opened), visit, job.getCreatedAt());
+                works.possible(steps(job, role, invitation, questions, visit), job, role, visit, work), photos.visibleTo(opened), visit, work, job.getCreatedAt());
     }
 
     private Visit visit(Job job, Role role) {
@@ -115,8 +118,8 @@ public class JobViews {
     }
 
     private Absence absence(Job job) {
-        return db.sql("SELECT r.opened_at, r.call_tapped_at, r.submitted_at, r.answered_at FROM absence_reports r JOIN visits v ON v.id = r.visit_id "
-                        + "WHERE v.job_id = ? AND v.arrived_at IS NULL AND v.closed_at IS NULL").param(job.getId())
+        return db.sql("SELECT r.opened_at, r.call_tapped_at, r.submitted_at, r.answered_at FROM absence_reports r JOIN visits v ON v.id = r.visit_id JOIN jobs j ON j.id = v.job_id "
+                        + "WHERE v.job_id = ? AND v.arrived_at IS NULL AND (v.closed_at IS NULL OR j.status = 'AWAITING_CONFIRMATION')").param(job.getId())
                 .query((row, n) -> new Absence(instant(row.getTimestamp(1)), row.getTimestamp(2) != null,
                         instant(row.getTimestamp(1)).plus(Duration.ofMinutes(settings.get("client_absent_wait_minutes"))), instant(row.getTimestamp(3)),
                         row.getTimestamp(3) == null ? null : instant(row.getTimestamp(3)).plus(Duration.ofHours(settings.get("client_absent_answer_hours"))),
@@ -174,9 +177,6 @@ public class JobViews {
         }
         if (clock.instant().isBefore(job.getStartsAt())) {
             steps.remove(JobStep.CLIENT_NOT_AVAILABLE);
-        }
-        if (job.getStatus() == JobStatus.IN_PROGRESS) {
-            steps.remove(JobStep.CANCEL); // only after "Size is different"
         }
         return steps;
     }

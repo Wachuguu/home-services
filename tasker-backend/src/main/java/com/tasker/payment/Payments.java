@@ -15,6 +15,7 @@ import com.tasker.model.JobStatus;
 import com.tasker.payment.Charges.Charge;
 import com.tasker.security.UserPrincipal;
 import com.tasker.visit.OpenVisits;
+import com.tasker.work.Changes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -69,6 +70,7 @@ public class Payments {
     private final Ledger ledger;
     private final Refunds refunds;
     private final OpenVisits visits;
+    private final Changes changes;
     private final PaymentGateway gateway;
     private final JobMessages messages;
     private final AdminActions actions;
@@ -76,13 +78,14 @@ public class Payments {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    Payments(JobAccess access, Charges charges, Ledger ledger, Refunds refunds, OpenVisits visits, PaymentGateway gateway, JobMessages messages,
+    Payments(JobAccess access, Charges charges, Ledger ledger, Refunds refunds, OpenVisits visits, Changes changes, PaymentGateway gateway, JobMessages messages,
              AdminActions actions, JdbcClient db, TransactionTemplate tx, Clock clock) {
         this.access = access;
         this.charges = charges;
         this.ledger = ledger;
         this.refunds = refunds;
         this.visits = visits;
+        this.changes = changes;
         this.gateway = gateway;
         this.messages = messages;
         this.actions = actions;
@@ -115,6 +118,9 @@ public class Payments {
             }
             Charge charge = charges.open(jobId).filter(open -> open.id().equals(chargeId))
                     .orElseThrow(() -> conflict("NOTHING_TO_PAY", "This does not need to be paid any more. Open the job again to see where it is."));
+            if (charge.payBy() != null && !clock.instant().isBefore(charge.payBy())) {
+                throw conflict("TOO_LATE_TO_PAY", "The time to pay has passed. You have not paid anything for this. Open the job again to see where it is.");
+            }
             refuseFlood(person.getId(), phone);
             UUID id = db.sql("INSERT INTO payment_attempts (job_id, charge_id, client_id, request_key, phone, amount_kes, status, token_hash, created_at) "
                             + "VALUES (?, ?, ?, ?, ?, ?, 'CREATED', ?, ?) RETURNING id")
@@ -172,7 +178,8 @@ public class Payments {
             List<PaymentView> payments = db.sql("SELECT * FROM payment_attempts WHERE job_id = ? ORDER BY created_at DESC, status = 'FAILED', id")
                     .param(jobId).query(Attempt.class).list().stream().map(this::view).toList();
             // Only the M-Pesa sandbox is accepted at all (SecretsCheck), so this is always a test.
-            return new Overview(open.map(Charge::id).orElse(null), open.map(Charge::amountKes).orElse(null), job.getPayBy(), true, payments);
+            return new Overview(open.map(Charge::id).orElse(null), open.map(Charge::amountKes).orElse(null),
+                    open.map(Charge::payBy).orElse(job.getPayBy()), true, payments);
         });
     }
 
@@ -278,12 +285,16 @@ public class Payments {
         Job job = opened.job();
         Attempt attempt = find("id = ? FOR UPDATE", id).orElseThrow();
         if (attempt.status() == Status.SUCCEEDED) return;
-        boolean applied = attempt.problem() == null && job.getStatus() == JobStatus.ACCEPTED && charges.paid(attempt.chargeId());
+        boolean booking = job.getStatus() == JobStatus.ACCEPTED;
+        boolean applied = attempt.problem() == null && (booking || job.getStatus() == JobStatus.INSPECTING || job.getStatus() == JobStatus.IN_PROGRESS)
+                && charges.paid(attempt.chargeId());
         db.sql("UPDATE payment_attempts SET status = 'SUCCEEDED', failure = NULL, applied = ?, next_check_at = NULL WHERE id = ?")
                 .params(applied, id).update();
         ledger.received(jobId, id, attempt.amountKes());
         String amount = "KES " + thousands(attempt.amountKes());
-        if (applied) {
+        if (applied && !booking) {
+            changes.paid(opened, attempt.chargeId());
+        } else if (applied) {
             access.move(opened, JobStep.PAYMENT_CONFIRMED, JobStatus.BOOKED);
             String code = visits.open(jobId, job.getProvider().getId());
             String service = job.getService().getName();

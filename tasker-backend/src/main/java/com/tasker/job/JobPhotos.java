@@ -59,6 +59,11 @@ public class JobPhotos {
         return save(jobId, "WORK_AREA", file);
     }
 
+    /** A photo that belongs to a step of the work. The caller checked the step. */
+    public UUID addFor(Opened opened, String kind, byte[] file) {
+        return save(opened.job().getId(), kind, file);
+    }
+
     boolean needsWorkArea(Job job) {
         return (job.getStatus() == JobStatus.IN_PROGRESS || job.getStatus() == JobStatus.INSPECTING)
                 && db.sql("SELECT (SELECT count(*) FROM location_checks WHERE job_id = :job AND moment = 'ARRIVE' AND result = 'MISSING') > "

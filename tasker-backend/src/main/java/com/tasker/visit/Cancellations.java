@@ -17,6 +17,7 @@ import com.tasker.payment.Charges;
 import com.tasker.payment.Money;
 import com.tasker.payment.Settlements;
 import com.tasker.security.UserPrincipal;
+import com.tasker.work.Changes;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -46,13 +47,15 @@ public class Cancellations {
     private final AbsenceReports absences;
     private final CaseQueue cases;
     private final Charges charges;
+    private final CallOut callOut;
+    private final Changes changes;
     private final Settlements settlements;
     private final JobMessages messages;
     private final Settings settings;
     private final JdbcClient db;
     private final Clock clock;
 
-    Cancellations(JobAccess access, JobViews views, Bookings bookings, OpenVisits visits, AbsenceReports absences, CaseQueue cases, Charges charges, Settlements settlements,
+    Cancellations(JobAccess access, JobViews views, Bookings bookings, OpenVisits visits, AbsenceReports absences, CaseQueue cases, Charges charges, CallOut callOut, Changes changes, Settlements settlements,
                   JobMessages messages, Settings settings, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
@@ -61,6 +64,8 @@ public class Cancellations {
         this.absences = absences;
         this.cases = cases;
         this.charges = charges;
+        this.callOut = callOut;
+        this.changes = changes;
         this.settlements = settlements;
         this.messages = messages;
         this.settings = settings;
@@ -97,6 +102,15 @@ public class Cancellations {
                     + "If you cancel now, you get KES " + thousands(cost.refundKes()) + " back"
                     + (cost.feeKes() > 0 ? " and KES " + thousands(cost.feeKes()) + " is for the trip." : ".") + " Check it, then choose again.");
         }
+        if (job.getStatus() == JobStatus.RETURN_DUE) {
+            callOut.keep(opened, JobStep.CANCEL);
+            messages.sms(job.getClient(), "Your " + job.getService().getName() + " job has ended. KES " + thousands(cost.refundKes()) + " goes back to the phone that paid. "
+                    + name + " keeps the call-out fee of KES " + thousands(cost.feeKes()) + ".");
+            messages.sms(job.getProvider(), firstName(job.getClient()) + " ended the " + job.getService().getName() + " job. Please do not go there. You get the call-out fee of KES "
+                    + thousands(cost.feeKes()) + ".");
+            return views.view(opened);
+        }
+        changes.close(job.getId(), "DECLINED");
         end(opened, JobStep.CANCEL, cost.feeKes(), cost.adminDecides() || providerAskedMe);
         messages.sms(job.getProvider(), firstName(job.getClient()) + " cancelled the " + job.getService().getName() + " job. Please do not go there."
                 + (cost.feeKes() > 0 ? " Open Zeidi to see about the late cancellation fee." : ""));
@@ -105,19 +119,22 @@ public class Cancellations {
 
     private Cost cost(Job job) {
         int paid = settlements.held(job.getId());
-        if (job.getStatus() != JobStatus.ON_THE_WAY) {
+        if (job.getStatus() == JobStatus.BOOKED) {
             return new Cost(paid, 0, false);
         }
+        if (job.getStatus() == JobStatus.RETURN_DUE) {
+            return new Cost(paid - job.getPriceKes(), job.getPriceKes(), false); // the labour goes back, the visit was made
+        }
         int fee = Money.lateCancelFee(job.getPricingType(), paid, job.getLateCancelKes(), job.getLateCancelPercent());
-        boolean certain = clock.instant().isBefore(job.getStartsAt())
+        boolean certain = job.getStatus() == JobStatus.IN_PROGRESS || clock.instant().isBefore(job.getStartsAt())
                 && db.sql("SELECT count(*) FROM visits v JOIN location_checks c ON c.visit_id = v.id AND c.moment = 'SET_OFF' AND c.result = 'OK' "
                 + "WHERE v.job_id = ? AND v.closed_at IS NULL").param(job.getId()).query(Integer.class).single() > 0;
         return new Cost(paid - fee, fee, !certain);
     }
 
-    /** Fixed work can be cancelled after "Size is different", which comes with the changes during a job. */
-    private static void refuseAfterTheCode(Job job) {
-        if (job.getStatus() == JobStatus.IN_PROGRESS || job.getStatus() == JobStatus.RETURN_DUE) {
+    /** Work that has started can only be cancelled as an answer to "Size is different", when it became bigger. */
+    private void refuseAfterTheCode(Job job) {
+        if (job.getStatus() == JobStatus.IN_PROGRESS && !changes.biggerSizeOpen(job.getId())) {
             throw JobRules.notNow();
         }
     }
@@ -132,12 +149,17 @@ public class Cancellations {
             return views.view(opened); // the same tap again
         }
         access.check(opened, JobStep.NO_SHOW);
-        if (!isPaid(job)) {
-            throw JobRules.notNow(); // a return visit
-        }
         int minutes = settings.get("no_show_after_minutes");
         if (clock.instant().isBefore(job.getStartsAt().plus(Duration.ofMinutes(minutes)))) {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_EARLY", "You can report this from " + minutes + " minutes after the booked time. Try calling first.");
+        }
+        if (job.getStatus() == JobStatus.RETURN_DUE) {
+            callOut.wait(opened, JobStep.NO_SHOW);
+            cases.open(jobId, job.getProvider().getId(), CaseQueue.Kind.RETURN_FAILED, null, clock.instant());
+            messages.sms(job.getClient(), "We are sorry that " + firstName(job.getProvider()) + " did not come back. The money for the labour goes back to the phone that paid. "
+                    + "Our team decides about the call-out fee.");
+            messages.sms(job.getProvider(), "The client told us that you did not come back, so the " + job.getService().getName() + " job has ended. Our team decides about the call-out fee.");
+            return views.view(opened);
         }
         if (absences.clientSaysNobodyCame(opened)) {
             return views.view(opened); // the provider says that the client was not there, so an admin decides

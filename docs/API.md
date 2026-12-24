@@ -38,7 +38,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
-This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J13, J32 and J33 except `book-again` and `events`. For money: paying for a booking, refunds, contact details, and the admin's payment, refund, case and approval actions. Return visits, paying for a quote or a change, and payouts come in Groups 6 and 7. A late cancellation fee is written down for the provider now, and sent when payouts exist.
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J26 and J32 to J34 except `book-again` and `events`. For money: paying for a booking, refunds, contact details, and the admin's payment, refund, case and approval actions. Confirming a finished job, problems and payouts come in Group 7. A late cancellation fee is written down for the provider now, and sent when payouts exist.
 
 ### Public
 
@@ -99,11 +99,11 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs/{id}/no-show` | client | J10, J24 |
 | `GET jobs/{id}/cancel-preview`, `POST jobs/{id}/cancel` `{shownRefund, providerAskedMe}` | client | J11, J12, J19, J23, J32 |
 | `POST jobs/{id}/quote` `{labour, note}` | job's provider | J14 |
-| `POST jobs/{id}/leave-without-quote` | job's provider | admin case, J17 |
-| `POST jobs/{id}/changes` `{type, sizeId or hours or labour, reason}` | job's provider; client only for a smaller size | J18 |
-| `POST jobs/{id}/charges/{cid}/approve` | client; provider for a smaller size | J15, J18 |
-| `POST jobs/{id}/charges/{cid}/decline` `{reason, visitConfirmed}` | client; provider for a smaller size | J16, J18 |
-| `POST jobs/{id}/charges/{cid}/withdraw` | whoever sent it | J18 |
+| `POST jobs/{id}/leave-without-quote` `{text}` | job's provider | admin case, J17 |
+| `POST jobs/{id}/changes` as a form: `type` (`SIZE`, `HOURS` or `EXTRA_LABOUR`), `sizeId` or `hours` or `labour`, `reason`, `file` | job's provider; client only for a smaller size | J18. The server works out the amount |
+| `POST jobs/{id}/changes/{cid}/approve` | the other side; only the client if there is something to pay | J15, J18. A quote is a change too. Opens the charge to pay, if there is one |
+| `POST jobs/{id}/changes/{cid}/decline` `{reason, visitConfirmed}` | client; provider for a smaller size | J16, J18 |
+| `POST jobs/{id}/changes/{cid}/withdraw` | whoever sent it | J18 |
 | `POST jobs/{id}/return-visit` `{time}`, `return-visit/accept`, `return-visit/decline` | either proposes, the other answers | J20, J21 |
 | `POST jobs/{id}/no-parts` | client | J23 |
 | `POST jobs/{id}/finish` | job's provider, with a photo | J25 |

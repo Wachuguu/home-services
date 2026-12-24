@@ -48,11 +48,12 @@ public class AbsenceReports {
     private final Places places;
     private final CaseQueue cases;
     private final JobMessages messages;
+    private final CallOut callOut;
     private final Settings settings;
     private final JdbcClient db;
     private final Clock clock;
 
-    AbsenceReports(JobAccess access, JobViews views, OpenVisits visits, Places places, CaseQueue cases, JobMessages messages, Settings settings,
+    AbsenceReports(JobAccess access, JobViews views, OpenVisits visits, Places places, CaseQueue cases, JobMessages messages, CallOut callOut, Settings settings,
                    JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
@@ -60,6 +61,7 @@ public class AbsenceReports {
         this.places = places;
         this.cases = cases;
         this.messages = messages;
+        this.callOut = callOut;
         this.settings = settings;
         this.db = db;
         this.clock = clock;
@@ -93,11 +95,12 @@ public class AbsenceReports {
     }
 
     public View submit(UUID jobId, UserPrincipal person) {
+        Opened sent = access.lock(jobId, person);
+        if (sent.role() == Role.PROVIDER && of(jobId).filter(r -> r.submittedAt() != null).isPresent()) {
+            return views.view(sent); // the same tap again
+        }
         Opened opened = open(jobId, person);
         Report report = of(jobId).orElseThrow(JobRules::notNow);
-        if (report.submittedAt() != null) {
-            return views.view(opened); // the same tap again
-        }
         if (report.callTappedAt() == null) {
             throw new ApiException(HttpStatus.CONFLICT, "CALL_FIRST", "Please call the client first, then report it.");
         }
@@ -106,6 +109,9 @@ public class AbsenceReports {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_EARLY", "Please wait " + minutes + " minutes in all before you report it.");
         }
         int hours = settings.get("client_absent_answer_hours");
+        if (opened.job().getStatus() == JobStatus.RETURN_DUE) {
+            callOut.wait(opened, JobStep.CLIENT_NOT_AVAILABLE); // the labour goes back now, and the call-out fee waits for the decision
+        }
         submit(opened.job(), report, clock.instant().plus(Duration.ofHours(hours)));
         messages.sms(opened.job().getClient(), firstName(opened.job().getProvider()) + " reported that nobody was there. Open Zeidi within "
                 + hours + " hours to tell us what happened. Then our team decides.");
@@ -114,8 +120,9 @@ public class AbsenceReports {
 
     private Opened open(UUID jobId, UserPrincipal person) {
         Opened opened = access.lock(jobId, person, JobStep.CLIENT_NOT_AVAILABLE);
-        if (opened.job().getStatus() != JobStatus.ON_THE_WAY) {
-            throw JobRules.notNow(); // the return visit comes with quote jobs
+        // On a return visit "I'm on my way" does not change the status.
+        if (opened.job().getStatus() == JobStatus.RETURN_DUE && visits.of(jobId).filter(visit -> visit.setOffAt() != null).isEmpty()) {
+            throw JobRules.notNow();
         }
         return opened;
     }
@@ -123,7 +130,7 @@ public class AbsenceReports {
     private void submit(Job job, Report report, Instant readyAt) {
         db.sql("UPDATE absence_reports SET submitted_at = coalesce(submitted_at, ?) WHERE visit_id = ?").params(now(), report.visitId()).update();
         cases.dropNobodyArrived(job.getId());
-        cases.open(job.getId(), job.getProvider().getId(), Kind.CLIENT_ABSENT, null, readyAt);
+        cases.open(job.getId(), job.getProvider().getId(), job.getStatus() == JobStatus.AWAITING_CONFIRMATION ? Kind.RETURN_FAILED : Kind.CLIENT_ABSENT, null, readyAt);
     }
 
     // ---- the client
@@ -155,10 +162,10 @@ public class AbsenceReports {
 
     // ---- helpers
 
-    /** The report of the open visit. */
+    /** The report of the open visit, or of the return visit that failed. */
     Optional<Report> of(UUID jobId) {
-        return db.sql("SELECT r.visit_id, r.opened_at, r.call_tapped_at, r.submitted_at, r.answered_at FROM absence_reports r JOIN visits v ON v.id = r.visit_id "
-                + "WHERE v.job_id = ? AND v.arrived_at IS NULL AND v.closed_at IS NULL").param(jobId).query(Report.class).optional();
+        return db.sql("SELECT r.visit_id, r.opened_at, r.call_tapped_at, r.submitted_at, r.answered_at FROM absence_reports r JOIN visits v ON v.id = r.visit_id JOIN jobs j ON j.id = v.job_id "
+                + "WHERE v.job_id = ? AND v.arrived_at IS NULL AND (v.closed_at IS NULL OR j.status = 'AWAITING_CONFIRMATION')").param(jobId).query(Report.class).optional();
     }
 
     private Timestamp now() {

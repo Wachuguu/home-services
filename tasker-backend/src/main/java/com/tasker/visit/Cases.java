@@ -39,11 +39,13 @@ import static com.tasker.job.JobMessages.firstName;
 @Transactional
 public class Cases {
 
-    public enum Outcome { AWARD, REFUND, REBOOK, CANCEL }
+    public enum Outcome { AWARD, REFUND, REBOOK, CANCEL,
+        /** Looked into. No money moves. */
+        NOTED }
 
     public record CaseView(UUID id, UUID jobId, Kind kind, String service, String client, String provider, Integer amountKes, Instant startsAt,
                            Instant openedAt, Instant readyAt, Instant decideBy, List<LocationCheck> locationChecks,
-                           Instant callTappedAt, String clientsAnswer) {}
+                           Instant callTappedAt, String clientsAnswer, String note) {}
     public record LocationCheck(String moment, String result, Integer distanceM, Instant at) {}
     public record ApprovalView(UUID id, UUID jobId, UUID caseId, String outcome, int largestKes, String reason, UUID askedBy, Instant askedAt, Instant runsAt) {}
 
@@ -59,19 +61,21 @@ public class Cases {
     private final Cancellations cancellations;
     private final OpenVisits visits;
     private final Settlements settlements;
+    private final CallOut callOut;
     private final JobMessages messages;
     private final AdminActions actions;
     private final Settings settings;
     private final JdbcClient db;
     private final Clock clock;
 
-    Cases(JobAccess access, Bookings bookings, Cancellations cancellations, OpenVisits visits, Settlements settlements, JobMessages messages, AdminActions actions,
+    Cases(JobAccess access, Bookings bookings, Cancellations cancellations, OpenVisits visits, Settlements settlements, CallOut callOut, JobMessages messages, AdminActions actions,
           Settings settings, JdbcClient db, Clock clock) {
         this.access = access;
         this.bookings = bookings;
         this.cancellations = cancellations;
         this.visits = visits;
         this.settlements = settlements;
+        this.callOut = callOut;
         this.messages = messages;
         this.actions = actions;
         this.settings = settings;
@@ -83,14 +87,14 @@ public class Cases {
     @Transactional(readOnly = true)
     public List<CaseView> open() {
         return db.sql("SELECT c.id, c.job_id, c.kind, s.name AS service, k.full_name AS client, p.full_name AS provider, c.amount_kes, j.starts_at, c.opened_at, "
-                        + "c.ready_at, c.decide_by, r.call_tapped_at, r.answer FROM cases c LEFT JOIN LATERAL (SELECT a.* FROM absence_reports a JOIN visits v ON v.id = a.visit_id "
+                        + "c.ready_at, c.decide_by, r.call_tapped_at, r.answer, c.note FROM cases c LEFT JOIN LATERAL (SELECT a.* FROM absence_reports a JOIN visits v ON v.id = a.visit_id "
                         + "WHERE v.job_id = c.job_id AND v.provider_id = c.provider_id ORDER BY a.opened_at DESC LIMIT 1) r ON true JOIN jobs j ON j.id = c.job_id JOIN services s ON s.id = j.category_id "
                         + "JOIN users k ON k.id = j.client_id JOIN users p ON p.id = c.provider_id WHERE c.status = 'OPEN' ORDER BY c.decide_by, c.id LIMIT 200")
                 .query((row, n) -> new CaseView(row.getObject("id", UUID.class), row.getObject("job_id", UUID.class), Kind.valueOf(row.getString("kind")),
                         row.getString("service"), row.getString("client"), row.getString("provider"), row.getObject("amount_kes", Integer.class),
                         row.getTimestamp("starts_at").toInstant(), row.getTimestamp("opened_at").toInstant(), row.getTimestamp("ready_at").toInstant(),
                         row.getTimestamp("decide_by").toInstant(), checks(row.getObject("job_id", UUID.class)),
-                        row.getTimestamp("call_tapped_at") == null ? null : row.getTimestamp("call_tapped_at").toInstant(), row.getString("answer"))).list();
+                        row.getTimestamp("call_tapped_at") == null ? null : row.getTimestamp("call_tapped_at").toInstant(), row.getString("answer"), row.getString("note"))).list();
     }
 
     private List<LocationCheck> checks(UUID jobId) {
@@ -187,15 +191,24 @@ public class Cases {
                 case AWARD -> award(opened);
                 case REFUND -> cancelAll(opened);
                 case REBOOK -> rebook(opened, newTime);
-                case CANCEL -> throw notPossible();
+                case CANCEL, NOTED -> throw notPossible();
             };
             case LATE_FEE -> {
-                if (outcome == Outcome.REBOOK) throw notPossible();
+                if (outcome != Outcome.AWARD && outcome != Outcome.REFUND) throw notPossible();
                 yield new Plan(found.amountKes(), () -> lateFee(job, found, outcome));
             }
             case NOBODY_ARRIVED -> {
                 if (outcome != Outcome.REFUND) throw notPossible();
                 yield cancelAll(opened);
+            }
+            case NO_QUOTE, RETURN_FAILED -> switch (outcome) {
+                case AWARD -> callOutFee(opened);
+                case REFUND -> noFee(opened);
+                default -> throw notPossible();
+            };
+            case CASH_REQUEST, MANY_DECLINES, ODD_REQUEST -> {
+                if (outcome != Outcome.NOTED) throw notPossible();
+                yield new Plan(0, () -> {});
             }
         };
         return new Plan(plan.largest(), () -> {
@@ -210,6 +223,25 @@ public class Cases {
         return new Plan(settlements.held(job.getId()), () -> {
             cancellations.end(opened, JobStep.CANCEL, 0, false);
             messages.sms(job.getProvider(), "Our team cancelled the " + job.getService().getName() + " job. Please do not go there.");
+        });
+    }
+
+    /** The visit was made, so the provider gets the call-out fee. */
+    private Plan callOutFee(Opened opened) {
+        Job job = opened.job();
+        return new Plan(job.getPriceKes(), () -> {
+            callOut.keep(opened, JobStep.DECIDE);
+            String fee = "the call-out fee of KES " + thousands(job.getPriceKes());
+            messages.sms(job.getClient(), "Our team decided: " + firstName(job.getProvider()) + " gets " + fee + " for the " + job.getService().getName() + " visit.");
+            messages.sms(job.getProvider(), "Our team decided: you get " + fee + ". The job has ended.");
+        });
+    }
+
+    private Plan noFee(Opened opened) {
+        Job job = opened.job();
+        return new Plan(settlements.held(job.getId()), () -> {
+            cancellations.end(opened, JobStep.DECIDE, 0, false);
+            messages.sms(job.getProvider(), "Our team decided: the client gets the call-out fee back. The " + job.getService().getName() + " job has ended.");
         });
     }
 

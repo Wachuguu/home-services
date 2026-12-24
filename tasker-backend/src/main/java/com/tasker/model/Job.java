@@ -59,6 +59,12 @@ public class Job {
     private Integer lateCancelKes;
     private Integer lateCancelPercent;
 
+    /** Quote jobs: the whole labour price with extras, once it is paid. {@link #priceKes} stays the call-out fee. */
+    private Integer labourKes;
+    private Instant finishedAt;
+    /** Only the visit happened, so the provider can get the call-out fee at most. */
+    private boolean visitOnly;
+
     private Instant payBy;
     private Instant lastActivityAt;
     private Instant createdAt;

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,7 +16,8 @@ import java.util.UUID;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Charges {
 
-    public record Charge(UUID id, int amountKes) {}
+    /** @param payBy empty for the booking, which has its limit on the job */
+    public record Charge(UUID id, int amountKes, Instant payBy) {}
 
     private final JdbcClient db;
     private final Clock clock;
@@ -31,13 +33,19 @@ public class Charges {
                 .params(jobId, amountKes, Timestamp.from(clock.instant())).update();
     }
 
+    /** For something agreed during the job. */
+    public UUID open(UUID jobId, String kind, int amountKes, Instant payBy) {
+        return db.sql("INSERT INTO charges (job_id, kind, amount_kes, status, created_at, pay_by) VALUES (?, ?, ?, 'OPEN', ?, ?) RETURNING id")
+                .params(jobId, kind, amountKes, Timestamp.from(clock.instant()), Timestamp.from(payBy)).query(UUID.class).single();
+    }
+
     /** Nothing has to be paid any more. */
     public void close(UUID jobId) {
         db.sql("UPDATE charges SET status = 'CLOSED' WHERE job_id = ? AND status = 'OPEN'").param(jobId).update();
     }
 
     public Optional<Charge> open(UUID jobId) {
-        return db.sql("SELECT id, amount_kes FROM charges WHERE job_id = ? AND status = 'OPEN'").param(jobId).query(Charge.class).optional();
+        return db.sql("SELECT id, amount_kes, pay_by FROM charges WHERE job_id = ? AND status = 'OPEN'").param(jobId).query(Charge.class).optional();
     }
 
     /** False when this charge is paid already or no longer needed. */
