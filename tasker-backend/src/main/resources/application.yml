@@ -1,35 +1,53 @@
+# These settings are used by the finished server. There are no default secrets here on purpose:
+# SecretsCheck stops the server when one is missing. Names are listed in .env.example.
+# For your own computer, use the "dev" profile.
 server:
   port: ${PORT:8080}
+  shutdown: graceful
+  # Behind the host's proxy, count tries by the visitor's address and not the proxy's.
+  forward-headers-strategy: native
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1200KB
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tasker_dev}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    url: ${SPRING_DATASOURCE_URL:}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-    show-sql: false
     open-in-view: false
   flyway:
-    enabled: true
-    baseline-on-migrate: true
     locations: classpath:db/migration
 
 app:
+  # Same as tasker-frontend/lib/core/config/brand.dart, which is where the name is changed.
+  name: Zeidi
+  # Encrypts secrets and ID photos in the database. If it is lost, they cannot be read again.
+  data-key: ${DATA_KEY:}
   jwt:
-    secret: ${JWT_SECRET:defaultDevSecretKeyThatIsAtLeast256BitsLong12345}
-    expiration-ms: 86400000
+    secret: ${JWT_SECRET:}
+  web:
+    # Only needed when the website has a different address from this server. Exact addresses, comma between them.
+    allowed-origins: ${WEB_ALLOWED_ORIGINS:}
   search:
     default-radius-km: 10
 
+sms:
+  # Africa's Talking. This is their free test system, which sends no real SMS.
+  base-url: ${SMS_BASE_URL:https://api.sandbox.africastalking.com}
+  username: ${SMS_USERNAME:}
+  api-key: ${SMS_API_KEY:}
+  sender-id: ${SMS_SENDER_ID:}
+
 mpesa:
-  consumer-key: ${MPESA_CONSUMER_KEY:sandbox_key}
-  consumer-secret: ${MPESA_CONSUMER_SECRET:sandbox_secret}
-  passkey: ${MPESA_PASSKEY:sandbox_passkey}
-  shortcode: ${MPESA_SHORTCODE:174379}
-  callback-base-url: ${MPESA_CALLBACK_BASE_URL:https://your-domain.com}
+  consumer-key: ${MPESA_CONSUMER_KEY:}
+  consumer-secret: ${MPESA_CONSUMER_SECRET:}
+  passkey: ${MPESA_PASSKEY:}
+  shortcode: ${MPESA_SHORTCODE:}
+  callback-base-url: ${MPESA_CALLBACK_BASE_URL:}
+  # Test payments only. The server refuses any other address (A-15).
   base-url: https://sandbox.safaricom.co.ke

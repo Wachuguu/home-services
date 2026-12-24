@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
+/// Turns the colours and the font into one look for buttons, fields and text.
 class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: 'Inter',
+      fontFamily: 'Plus Jakarta Sans',
       scaffoldBackgroundColor: AppColors.backgroundPrimary,
       cardColor: AppColors.backgroundSurface,
       colorScheme: ColorScheme.fromSeed(

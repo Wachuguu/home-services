@@ -1,36 +1,31 @@
 package com.tasker.controller;
 
-import com.tasker.model.ProviderSkill;
-import com.tasker.service.AdminService;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import com.tasker.repository.JobRepository;
+import com.tasker.repository.PaymentRepository;
+import com.tasker.repository.UserRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
+/** Counts for the admin's first screen. Only admins reach /admin (see SecurityConfig). */
 @RestController
-@RequestMapping("/api/admin")
+@RequestMapping("/api/v1/admin")
 public class AdminController {
 
-    private final AdminService adminService;
+    private final UserRepository users;
+    private final JobRepository jobs;
+    private final PaymentRepository payments;
 
-    public AdminController(AdminService adminService) {
-        this.adminService = adminService;
-    }
-
-    @GetMapping("/providers/unverified-skills")
-    public ResponseEntity<List<ProviderSkill>> getUnverifiedSkills() {
-        return ResponseEntity.ok(adminService.getUnverifiedSkills());
-    }
-
-    @PutMapping("/providers/skills/{skillId}/verify")
-    public ResponseEntity<ProviderSkill> verifySkill(@PathVariable UUID skillId) {
-        return ResponseEntity.ok(adminService.verifySkill(skillId));
+    public AdminController(UserRepository users, JobRepository jobs, PaymentRepository payments) {
+        this.users = users;
+        this.jobs = jobs;
+        this.payments = payments;
     }
 
     @GetMapping("/stats")
-    public ResponseEntity<Map<String, Long>> getDashboardStats() {
-        return ResponseEntity.ok(adminService.getDashboardStats());
+    public Map<String, Long> stats() {
+        return Map.of("users", users.count(), "jobs", jobs.count(), "payments", payments.count());
     }
 }

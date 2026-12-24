@@ -1,169 +1,77 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
+import '../../../../shared/widgets/try_again.dart';
 import '../../data/datasources/job_remote_ds.dart';
 import '../../domain/models/provider_match.dart';
 import '../controllers/job_controller.dart';
 import '../widgets/provider_match_card.dart';
 
-// Provider: fetch nearby providers for a given category using device location
-final nearbyProvidersProvider =
-    FutureProvider.family<List<ProviderMatch>, String>((ref, categoryId) async {
-  bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-  if (!serviceEnabled) throw Exception('Location services are disabled.');
+final _providersProvider = FutureProvider.autoDispose
+    .family<List<ProviderMatch>, String>((ref, jobId) => ref.read(jobRemoteDsProvider).providers(jobId));
 
-  LocationPermission permission = await Geolocator.checkPermission();
-  if (permission == LocationPermission.denied) {
-    permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.denied) {
-      throw Exception('Location permission denied.');
-    }
-  }
-  if (permission == LocationPermission.deniedForever) {
-    throw Exception('Location permission permanently denied.');
-  }
-
-  final pos = await Geolocator.getCurrentPosition(
-    locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-  );
-
-  return ref.read(jobRemoteDsProvider).getNearbyProviders(
-        categoryId,
-        pos.latitude,
-        pos.longitude,
-        10.0, // 10 km default
-      );
-});
-
+/// The client compares providers for one job and asks one of them (BOOK-02).
 class ProviderMatchScreen extends ConsumerStatefulWidget {
-  final String categoryId;
-  final String? jobId;
-
-  const ProviderMatchScreen({
-    super.key,
-    required this.categoryId,
-    this.jobId,
-  });
+  final String jobId;
+  const ProviderMatchScreen({super.key, required this.jobId});
 
   @override
-  ConsumerState<ProviderMatchScreen> createState() =>
-      _ProviderMatchScreenState();
+  ConsumerState<ProviderMatchScreen> createState() => _ProviderMatchScreenState();
 }
 
 class _ProviderMatchScreenState extends ConsumerState<ProviderMatchScreen> {
-  String? _matchingProviderId;
+  String? _asking;
 
-  Future<void> _selectProvider(String providerId) async {
-    final jobId = widget.jobId;
-    if (jobId == null || jobId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No job found to match with this provider.'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _matchingProviderId = providerId);
+  Future<void> _ask(ProviderMatch provider) async {
+    setState(() => _asking = provider.providerId);
     try {
-      await ref.read(jobRemoteDsProvider).matchProvider(jobId, providerId);
-      ref.invalidate(jobControllerProvider);
-      if (mounted) {
-        context.pushReplacement('/jobs/$jobId');
-      }
-    } on DioException catch (e) {
-      String errorMessage = 'Failed to match provider.';
-      if (e.response?.data != null &&
-          e.response?.data is Map &&
-          e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMessage),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to match provider: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      await ref.read(jobRemoteDsProvider).choose(widget.jobId, provider.providerId, provider.priceKes);
+      refreshJobs(ref, widget.jobId);
+      if (mounted) context.pushReplacement('/jobs/${widget.jobId}');
+    } on ApiError catch (e) {
+      // A changed price or a provider who just left: show why, and the list as it is now.
+      ref.invalidate(_providersProvider(widget.jobId));
+      if (mounted) showMessage(context, e);
     } finally {
-      if (mounted) {
-        setState(() => _matchingProviderId = null);
-      }
+      if (mounted) setState(() => _asking = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final providersAsync =
-        ref.watch(nearbyProvidersProvider(widget.categoryId));
-
+    final list = _providersProvider(widget.jobId);
+    final quote = ref.watch(jobProvider(widget.jobId)).value?.pricingType == 'QUOTE';
     return AppScaffold(
-      appBar: const GradientAppBar(title: 'Nearby Providers'),
-      body: providersAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.location_off,
-                    size: 48, color: AppColors.textMuted),
-                const SizedBox(height: 16),
-                Text(
-                  '$e',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textMuted),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => ref
-                      .invalidate(nearbyProvidersProvider(widget.categoryId)),
-                  child: const Text('Retry'),
-                ),
-              ],
+      appBar: const GradientAppBar(title: 'Choose a provider'),
+      body: ref.watch(list).when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => TryAgain(error: e, onRetry: () => ref.invalidate(list)),
+            data: (providers) => RefreshIndicator(
+              onRefresh: () => ref.refresh(list.future),
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  if (providers.isEmpty)
+                    const Text('Nobody is available for this job right now. Pull down to look again, or try another time.',
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 16))
+                  else
+                    const Text('You pay only after the provider says yes. Cancel free until then.', style: TextStyle(fontSize: 16)),
+                  for (final provider in providers) ...[
+                    const SizedBox(height: 16),
+                    ProviderMatchCard(
+                      provider: provider,
+                      priceLabel: quote ? 'Call-out fee' : 'Price',
+                      isLoading: _asking == provider.providerId,
+                      onSelect: () => _asking == null ? _ask(provider) : null,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
-        data: (providers) => providers.isEmpty
-            ? const Center(
-                child: Text(
-                  'No providers found nearby.\nTry increasing the search radius.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 15),
-                ),
-              )
-            : RefreshIndicator(
-                onRefresh: () => ref.refresh(
-                    nearbyProvidersProvider(widget.categoryId).future),
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(20),
-                  itemCount: providers.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
-                  itemBuilder: (context, i) => ProviderMatchCard(
-                    provider: providers[i],
-                    isLoading: _matchingProviderId == providers[i].providerId,
-                    onSelect: () => _selectProvider(providers[i].providerId),
-                  ),
-                ),
-              ),
-      ),
     );
   }
 }

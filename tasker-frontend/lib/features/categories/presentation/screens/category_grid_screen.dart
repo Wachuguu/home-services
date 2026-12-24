@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 import '../../../../shared/widgets/shimmer_loading_widget.dart';
 
+/// All services with today's lowest price. Open to people without an account.
 class CategoryGridScreen extends ConsumerWidget {
   const CategoryGridScreen({super.key});
 

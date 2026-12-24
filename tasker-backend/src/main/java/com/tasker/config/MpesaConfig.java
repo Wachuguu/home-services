@@ -5,6 +5,7 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
+/** The M-Pesa settings, read from environment variables. SecretsCheck refuses to start with missing keys or a live address. */
 @Configuration
 @ConfigurationProperties(prefix = "mpesa")
 @Getter

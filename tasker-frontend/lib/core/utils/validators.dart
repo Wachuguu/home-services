@@ -1,21 +1,23 @@
+import 'package:flutter/widgets.dart';
+
 class Validators {
-  static String? validateEmail(String? value) {
-    if (value == null || value.isEmpty) return 'Email is required';
-    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+');
-    if (!regex.hasMatch(value)) return 'Enter a valid email';
+  /// The server also refuses common passwords. There are no rules about symbols.
+  static String? validateNewPassword(String? value) {
+    if (value == null || value.characters.length < 10) return 'Use at least 10 characters. A few words together work well.';
     return null;
   }
 
-  static String? validatePassword(String? value) {
-    if (value == null || value.isEmpty) return 'Password is required';
-    if (value.length < 8) return 'Password must be at least 8 characters';
-    return null;
+  /// Accepts 0712 345 678, 712345678, 254712345678 and +254712345678.
+  /// Returns +254712345678, or null if it is not a Kenyan mobile number.
+  static String? kenyanPhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[\s()-]'), '');
+    final match = RegExp(r'^(?:\+?254|0)?([17]\d{8})$').firstMatch(digits);
+    return match == null ? null : '+254${match.group(1)}';
   }
 
   static String? validatePhone(String? value) {
-    if (value == null || value.isEmpty) return 'Phone number is required';
-    final regex = RegExp(r'^254\d{9}$');
-    if (!regex.hasMatch(value)) return 'Enter a valid Kenyan phone number (e.g. 254...)';
+    if (value == null || value.trim().isEmpty) return 'Phone number is required';
+    if (kenyanPhone(value) == null) return 'Enter a Kenyan mobile number, for example 0712 345 678';
     return null;
   }
 

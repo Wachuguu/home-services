@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/money.dart';
 
+/// Shown only after M-Pesa took the request. It asks for the PIN on the phone and never says "paid".
 class MpesaPromptDialog extends StatelessWidget {
-  final double amount;
+  final int amount;
   const MpesaPromptDialog({super.key, required this.amount});
 
   @override
@@ -30,7 +32,7 @@ class MpesaPromptDialog extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'We have sent an M-Pesa prompt to your phone. Enter your PIN to pay KES ${amount.toStringAsFixed(0)}.',
+            'We have sent an M-Pesa prompt to your phone. Enter your PIN to pay ${kes(amount)}.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textMuted),
           ),

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pay with M-Pesa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B3B3C}a:hover{color:#072829}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F8F7; color: #1C2526; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; padding: 20px 20px 24px">
+<a href="Book.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; text-decoration: none; align-self: flex-start"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>Back</a>
+
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; flex: 1">
+<h1 style="margin: 6px 0 6px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">Achieng said yes</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4F5B5A">Pay now to confirm Saturday 2 January at 9:00 am.</p>
+<div style="margin-top: 22px; background: #FFFFFF; border: 1px solid #D9E0DE; border-radius: 10px; padding: 18px; font-size: 16px; line-height: 1.5">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>2-bedroom cleaning</span><span>KES 1,800</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 6px"><span>Extra fees</span><span>None</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #D9E0DE"><strong>You pay</strong><strong style="font-size: 28px; letter-spacing: -0.02em">KES 1,800</strong></div>
+</div>
+<label style="margin-top: 20px; font-size: 16px; font-weight: 600; display: flex; flex-direction: column; gap: 8px">M-Pesa number<input type="tel" value="0712 555 014" style="height: 54px; box-sizing: border-box; border-radius: 8px; border: 1.5px solid #8C958F; padding: 0 16px; font: inherit; font-size: 18px; background: #FFFFFF; color: #1C2526"></label>
+<p style="margin: 18px 0 0; font-size: 16px; line-height: 1.5; background: #DCEFEB; border-radius: 8px; padding: 14px 16px"><strong>Your money is safe.</strong> Zeidi holds it. Achieng is paid after you say the job is done.</p>
+<button type="button" onClick="{{ pay }}" style="margin-top: auto; height: 56px; border: 0; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font: inherit; font-size: 18px; font-weight: 700">Pay KES 1,800</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ waiting }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; flex: 1">
+<svg aria-hidden="true" viewBox="0 0 120 120" style="width: 190px; height: 190px; margin: 44px auto 20px"><rect x="34" y="8" width="52" height="104" rx="10" fill="#1C2526"></rect><rect x="39" y="18" width="42" height="82" rx="4" fill="#FFFFFF"></rect><rect x="44" y="40" width="32" height="34" rx="4" fill="#DCEFEB"></rect><circle cx="50" cy="57" r="2.5" fill="#0B3B3C"></circle><circle cx="57" cy="57" r="2.5" fill="#0B3B3C"></circle><circle cx="64" cy="57" r="2.5" fill="#0B3B3C"></circle><circle cx="71" cy="57" r="2.5" fill="#B7C9C5"></circle></svg>
+<h1 style="margin: 0 0 8px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">Check your phone</h1>
+<p role="status" style="margin: 0; font-size: 17px; line-height: 1.5">Type your M-Pesa PIN in the message sent to 0712 555 014. We’re waiting for M-Pesa to confirm.</p>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: #4F5B5A">Zeidi will never ask you for your PIN.</p>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{ pay }}" style="height: 54px; border-radius: 8px; border: 1.5px solid #0B3B3C; background: #FFFFFF; color: #0B3B3C; font: inherit; font-size: 17px; font-weight: 700">Send the message again</button>
+<button type="button" onClick="{{ reset }}" style="height: 48px; border: 0; background: none; color: #1C2526; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline">Use another number</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; flex: 1">
+<svg aria-hidden="true" viewBox="0 0 100 100" style="width: 150px; height: 150px; margin: 54px auto 24px"><circle cx="50" cy="50" r="42" fill="#F6E0DC"></circle><path d="M50 28V54M50 69V70" stroke="#B93A2E" stroke-width="10" stroke-linecap="round"></path></svg>
+<h1 style="margin: 0 0 8px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">You have not been charged</h1>
+<p role="alert" style="margin: 0; font-size: 17px; line-height: 1.5">M-Pesa says there isn’t enough money in 0712 555 014. Top up and try again, or use another number. Achieng’s time is saved for 15 minutes.</p>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{ pay }}" style="height: 56px; border: 0; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font: inherit; font-size: 18px; font-weight: 700">Try again</button>
+<button type="button" onClick="{{ reset }}" style="height: 48px; border: 0; background: none; color: #1C2526; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline">Use another number</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ paid }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; flex: 1">
+<svg aria-hidden="true" viewBox="0 0 100 100" style="width: 150px; height: 150px; margin: 54px auto 24px"><circle cx="50" cy="50" r="42" fill="#1E7B4A"></circle><path d="M32 51l13 13 24-27" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h1 role="status" style="margin: 0 0 8px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">You’re booked</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5">Achieng is coming on Saturday 2 January at 9:00 am. We’re holding your KES 1,800 until the job is done.</p>
+<a href="Track.dc.html" style="margin-top: auto; height: 56px; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">See my job</a>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["ready","waiting","failed","paid"],"default":"ready"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { step: null }; }
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() {
+const s = this.state.step || this.props.start || 'ready';
+return {
+ready: s === 'ready', waiting: s === 'waiting', failed: s === 'failed', paid: s === 'paid',
+pay: () => { clearTimeout(this.t); this.setState({ step: 'waiting' }); this.t = setTimeout(() => this.setState({ step: 'paid' }), 3500); },
+reset: () => { clearTimeout(this.t); this.setState({ step: 'ready' }); }
+};
+}
+}
+</script>
+</body>
+</html>

@@ -7,9 +7,10 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
+/** One M-Pesa payment for a job. Group 4 of docs/PLAN.md replaces it with charges, attempts and a ledger. */
 @Entity
 @Table(name = "payments")
 @Getter
@@ -43,12 +44,12 @@ public class Payment {
     @Builder.Default
     private PaymentStatus status = PaymentStatus.PENDING;
 
-    private LocalDateTime escrowHeldAt;
-    private LocalDateTime releasedAt;
+    private Instant escrowHeldAt;
+    private Instant releasedAt;
 
     @CreatedDate
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @LastModifiedDate
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 }

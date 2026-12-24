@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follow the job</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B3B3C}a:hover{color:#072829}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F8F7; color: #1C2526; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+<div style="background: #0B3B3C; color: #FFFFFF; padding: 20px 20px 26px; border-radius: 0">
+<a href="Home.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; text-decoration: none; color: #FFFFFF"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>Home</a>
+<h1 role="status" style="margin: 6px 0 4px; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">Achieng is on her way</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.4; color: #DCEBE9">About 10 minutes away</p>
+</div>
+
+<div style="padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 18px; flex: 1">
+<div style="background: #FFFFFF; border: 2px solid #0FA98F; border-radius: 10px; padding: 16px 18px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">Your start code</h2>
+<p style="margin: 4px 0; font-size: 46px; line-height: 1.1; font-weight: 800; letter-spacing: 0.16em">4827</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.45">Give it only when Achieng is at your door.</p>
+</div>
+
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 16px; line-height: 1.4">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+<li style="display: flex; gap: 12px; align-items: center; height: 42px; font-weight: {{ s.weight }}; color: {{ s.ink }}"><span aria-hidden="true" style="width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid {{ s.line }}; background: {{ s.fill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; flex: none">{{ s.mark }}</span><span style="flex: 1">{{ s.label }}</span><span style="font-size: 15px; font-weight: 500">{{ s.when }}</span></li>
+</sc-for>
+</ol>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: auto">
+<button type="button" style="height: 54px; border: 0; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 700">Call Achieng</button>
+<button type="button" style="height: 54px; border-radius: 8px; border: 1.5px solid #0B3B3C; background: #FFFFFF; color: #0B3B3C; font: inherit; font-size: 17px; font-weight: 700">Report a problem</button>
+</div>
+<button type="button" onClick="{{ ask }}" style="height: 44px; border: 0; background: none; color: #B93A2E; font: inherit; font-size: 16px; font-weight: 700">Cancel this job</button>
+</div>
+
+<sc-if value="{{ asking }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(28, 37, 38, .55); display: flex; align-items: flex-end">
+<div role="dialog" aria-label="Cancel this job?" style="background: #FFFFFF; border-radius: 0; padding: 28px 20px 24px; display: flex; flex-direction: column; gap: 12px; width: 100%; box-sizing: border-box">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800">Cancel this job?</h2>
+<p style="margin: 0 0 8px; font-size: 17px; line-height: 1.5">Achieng has already set off, so KES 300 goes to her for the trip. You get <strong>KES 1,500</strong> back to M-Pesa.</p>
+<button type="button" onClick="{{ close }}" style="height: 56px; border: 0; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font: inherit; font-size: 18px; font-weight: 700">Keep my booking</button>
+<button type="button" style="height: 54px; border-radius: 8px; border: 1.5px solid #B93A2E; background: #FFFFFF; color: #B93A2E; font: inherit; font-size: 17px; font-weight: 700">Cancel and pay KES 300</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { asking: false }; }
+renderVals() {
+const rows = [['Achieng said yes', 'Thu', 2], ['You paid KES 1,800', 'Thu', 2], ['On her way', '8:42 am', 1], ['Cleaning', '', 0], ['You confirm it’s done', '', 0]];
+const steps = rows.map(([label, when, st]) => ({ label, when, mark: st === 2 ? '✓' : '', weight: st === 1 ? 800 : 500, ink: st ? '#1C2526' : '#5B6766', line: st === 2 ? '#1E7B4A' : st === 1 ? '#0B3B3C' : '#A9B1AD', fill: st === 2 ? '#1E7B4A' : st === 1 ? '#0FA98F' : '#FFFFFF' }));
+return { steps, asking: this.state.asking, ask: () => this.setState({ asking: true }), close: () => this.setState({ asking: false }) };
+}
+}
+</script>
+</body>
+</html>

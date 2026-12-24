@@ -1,0 +1,18 @@
+# Only for automated tests. The database address comes from the test container.
+app:
+  data-key: only-for-automated-tests-never-used-anywhere-else
+  jwt:
+    secret: only-for-automated-tests-never-used-anywhere-else
+spring:
+  datasource:
+    password: only-for-automated-tests
+sms:
+  base-url: https://tests.invalid
+  username: only-for-automated-tests
+  api-key: only-for-automated-tests
+mpesa:
+  consumer-key: only-for-automated-tests
+  consumer-secret: only-for-automated-tests
+  passkey: only-for-automated-tests
+  shortcode: "000000"
+  callback-base-url: https://tests.invalid

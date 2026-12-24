@@ -12,6 +12,7 @@ import '../../../../shared/widgets/shimmer_loading_widget.dart';
 
 import '../../../../shared/widgets/dynamic_background.dart';
 
+/// Where a client starts: services, own jobs and profile.
 class ClientHomeScreen extends ConsumerStatefulWidget {
   const ClientHomeScreen({super.key});
 
@@ -28,8 +29,9 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final user = authState.value;
     final categoriesAsync = ref.watch(categoryControllerProvider);
 
+    if (user == null) _currentIndex = 0;
     final tabs = [
-      _buildHomeTab(user?.fullName ?? 'User', categoriesAsync, context),
+      _buildHomeTab(user?.fullName ?? 'there', categoriesAsync, context),
       const JobListScreen(),
       const ProfileScreen(),
     ];
@@ -43,7 +45,11 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (i) {
-          setState(() => _currentIndex = i);
+          if (i > 0 && user == null) {
+            context.push('/login');
+          } else {
+            setState(() => _currentIndex = i);
+          }
         },
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
@@ -67,13 +73,13 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               children: [
                 CircleAvatar(
                   backgroundColor: AppColors.backgroundElevated,
-                  child: Text(name[0], style: const TextStyle(color: AppColors.primaryBlueLight)),
+                  child: Text(name.isEmpty ? '' : name[0].toUpperCase(), style: const TextStyle(color: AppColors.primaryBlueLight)),
                 ),
                 const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Hello, $name 👋', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text('Hello, $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const Row(
                       children: [
                         Icon(Icons.location_on, size: 14, color: AppColors.primaryBlueLight),

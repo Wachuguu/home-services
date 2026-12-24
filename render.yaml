@@ -30,6 +30,12 @@ services:
           property: password
       - key: JWT_SECRET
         generateValue: true
+      - key: DATA_KEY
+        generateValue: true
+      - key: SMS_USERNAME
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
       - key: JAVA_OPTS
         value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
       - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE

@@ -3,11 +3,10 @@ package com.tasker.model;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
-@Table(name = "service_categories")
+@Table(name = "services")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,6 +20,11 @@ public class ServiceCategory {
     private String name;
     private String description;
     private String iconName;
-    private BigDecimal basePrice;
-    private LocalDateTime createdAt;
+
+    @Enumerated(EnumType.STRING)
+    private com.tasker.catalogue.Catalogue.PricingType pricingType;
+
+    /** Clients can only see and book visible services. */
+    private boolean visible;
+    private Instant createdAt;
 }

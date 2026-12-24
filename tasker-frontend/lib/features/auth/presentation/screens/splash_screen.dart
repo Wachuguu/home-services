@@ -1,36 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../../../core/config/brand.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../controllers/auth_controller.dart';
 
-class SplashScreen extends ConsumerStatefulWidget {
+/// Shown only while the saved login is read. The router leaves it by itself.
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
-
-  @override
-  ConsumerState<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends ConsumerState<SplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    _checkAuth();
-  }
-
-  Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    
-    final authState = ref.read(authControllerProvider);
-    if (authState.value != null) {
-      final role = authState.value!.role;
-      context.go(role == 'CLIENT' ? '/client-home' : '/provider-home');
-    } else {
-      context.go('/login');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +18,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ShaderMask(
               shaderCallback: (bounds) => AppColors.heroGradient.createShader(bounds),
               child: const Text(
-                'HOME SERVICES',
+                Brand.name,
                 style: TextStyle(
                   fontSize: 48,
                   fontWeight: FontWeight.bold,
@@ -54,7 +29,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ).animate().fade(duration: 800.ms).scale(duration: 800.ms),
             const SizedBox(height: 16),
             const Text(
-              'Your local services, sorted.',
+              Brand.slogan,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
             ).animate().fade(delay: 400.ms),
           ],

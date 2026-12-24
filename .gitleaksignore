@@ -1,0 +1,4 @@
+# Made-up values inside the test of SecretsCheck. They are not keys to anything.
+34e6eb1b28f24319cfd355e693a911e7652dba3c:tasker-backend/src/test/java/com/tasker/config/SecretsCheckTest.java:generic-api-key:16
+34e6eb1b28f24319cfd355e693a911e7652dba3c:tasker-backend/src/test/java/com/tasker/config/SecretsCheckTest.java:generic-api-key:40
+af6108bc7c8a72b060c9b3958b3d9bd45fe64d72:tasker-backend/src/test/java/com/tasker/config/SecretsCheckTest.java:generic-api-key:17

@@ -4,7 +4,6 @@ import com.tasker.dto.request.UpdateLocationRequest;
 import com.tasker.dto.response.UserResponse;
 import com.tasker.exception.ResourceNotFoundException;
 import com.tasker.model.User;
-import com.tasker.repository.ProviderSkillRepository;
 import com.tasker.repository.UserRepository;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -15,16 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/** Reads and changes a person's own profile. */
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
-    private final ProviderSkillRepository providerSkillRepository;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
-    public UserService(UserRepository userRepository, ProviderSkillRepository providerSkillRepository) {
+    public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
-        this.providerSkillRepository = providerSkillRepository;
     }
 
     @Transactional
@@ -55,12 +53,5 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
         user.setFcmToken(fcmToken);
         userRepository.save(user);
-    }
-
-    @Transactional
-    public UserResponse getProviderProfile(UUID providerId) {
-        User user = userRepository.findById(providerId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", providerId));
-        return UserResponse.fromEntity(user);
     }
 }

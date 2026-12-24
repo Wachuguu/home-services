@@ -8,6 +8,7 @@ final categoryRemoteDsProvider = Provider<CategoryRemoteDs>((ref) {
   return CategoryRemoteDs(ref.watch(dioClientProvider));
 });
 
+/// Loads the services that can be booked now. Works without a login.
 class CategoryRemoteDs {
   final Dio _dio;
 

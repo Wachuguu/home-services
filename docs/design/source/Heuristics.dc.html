@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nielsen’s 10 heuristics in Zeidi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B3B3C}a:hover{color:#072829}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1160px; box-sizing: border-box; background: #FFFFFF; color: #1C2526; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 60px 72px 52px; display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 48px">
+<h1 style="margin: 0; font-size: 46px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; max-width: 620px">How Zeidi follows Nielsen’s 10 heuristics</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; max-width: 420px; color: #4F5B5A">Each rule points to something you can see in the screens. People, prices and dates are samples.</p>
+</div>
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; flex: 1; align-content: space-between">
+<sc-for list="{{ rules }}" as="r" hint-placeholder-count="10">
+<li style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; border-top: 1px solid #CFD8D5; padding: 20px 0 8px">
+<span aria-hidden="true" style="font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; color: #0B3B3C">{{ r.n }}</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700">{{ r.name }}</h2><p style="margin: 0; font-size: 16px; line-height: 1.5">{{ r.how }}</p><p style="margin: 0; font-size: 16px; line-height: 1.5; font-weight: 600; color: #0B3B3C">{{ r.say }}</p></div>
+</li>
+</sc-for>
+</ol>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+renderVals() {
+const rules = [
+['Always show what’s happening', 'The job screen shows every step, and the payment screen says it is waiting for M-Pesa.', '“Achieng is on her way”'],
+['Use people’s own words', 'No “provider”, “escrow” or “transaction”. Prices are in KES and homes are bedsitter, 1 bed or 2 bed.', '“Who should clean?”'],
+['Let people undo and leave', 'Every screen has a way back, and cancelling is free until the cleaner says yes.', '“Keep my booking”'],
+['Be consistent', 'The main action is always the solid button at the bottom. Red is only for cancelling and errors.', 'Same place, same colour, every screen'],
+['Prevent mistakes', 'The full price shows before you ask, and cancelling asks first and names the cost.', '“Cancel and pay KES 300”'],
+['Don’t make people remember', 'The date, price, person and start code stay on screen. “Book again” remembers the last job.', '“Same again?”'],
+['Make it faster for regulars', '“Book again” starts with the same cleaner and home size. New users can still go step by step.', '“Book again”'],
+['Keep it simple', 'Three services, one question at a time, and no photos or effects that slow a cheap phone.', '“Need it done?”'],
+['Help people fix errors', 'The error says you were not charged, what went wrong and what to do next.', '“You have not been charged”'],
+['Give help where it’s needed', 'Help is always in the bottom bar, and short tips sit beside the thing they explain.', '“Give it only when Achieng is at your door”']
+].map(([name, how, say], i) => ({ n: i + 1, name, how, say }));
+return { rules };
+}
+}
+</script>
+</body>
+</html>

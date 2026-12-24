@@ -1,0 +1,24 @@
+# Local development database. Data survives restarts.
+#   Start: docker compose up -d --wait
+#   Stop:  docker compose stop
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: home-services-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tasker_dev
+    ports:
+      # 5433, because many machines already run PostgreSQL on 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - home-services-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "tasker_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  home-services-db:

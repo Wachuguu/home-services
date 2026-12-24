@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 
+/// One number with a title, for example the rating.
 class StatsCard extends StatelessWidget {
   final String title;
   final String value;

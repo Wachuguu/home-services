@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// A text field with an icon, a label and an error message.
 class AuthTextField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
@@ -9,6 +10,7 @@ class AuthTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
   final String? errorText;
+  final Iterable<String>? autofillHints;
 
   const AuthTextField({
     super.key,
@@ -20,6 +22,7 @@ class AuthTextField extends StatelessWidget {
     this.keyboardType,
     this.validator,
     this.errorText,
+    this.autofillHints,
   });
 
   @override
@@ -29,11 +32,13 @@ class AuthTextField extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       validator: validator,
+      autofillHints: autofillHints,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(prefixIcon),
         errorText: errorText,
+        errorMaxLines: 3,
       ),
     );
   }

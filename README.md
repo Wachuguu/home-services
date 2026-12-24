@@ -1,75 +1,113 @@
-# Tasker - Home Services Marketplace
+# Zeidi
 
-Tasker is a full-stack home services marketplace app (similar to TaskRabbit or Uber for home services). It allows Clients to request services (Plumbing, Cleaning, etc.) and Matches them with nearby Providers.
+**Get more done.** Zeidi lets people in Ongata Rongai book checked cleaners and other home services. Packages, folders and the database keep their older `tasker` name.
 
-## Tech Stack
-* **Backend**: Java 21, Spring Boot 3.4, Spring Security (JWT), Hibernate Spatial
-* **Database**: PostgreSQL with PostGIS extension (for location-based queries)
-* **Frontend**: Flutter, Riverpod (State Management), GoRouter
-* **Integrations**: Daraja M-Pesa API (Payments), Firebase Cloud Messaging (Push Notifications), Google Maps
+> **In development.** Only the M-Pesa sandbox is used, so no real money can move. All prices are examples that still have to be checked with providers.
+
+## What works today
+
+| | Client | Provider | Admin |
+|---|---|---|---|
+| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job, compare providers, ask one, answer questions, cancel | Sign up, log in, switch on or off, see requests, ask a ready-made question, accept, decline or step back | Nothing yet |
+| **On the server only** | | Apply with ID photos and referees, set prices | Login with an authenticator app, approve or suspend providers, change services, areas, price ranges and settings |
+
+**Not built yet:** confirmed payments, the start code at the door, the visit itself, refunds, payouts, problems and reviews. The look is temporary: the new design is in `docs/design/`. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+
+## Built with
+
+* **Server**: Java 21, Spring Boot 4.2, PostgreSQL 16 with PostGIS, Flyway
+* **App and website**: Flutter 3.47, Riverpod, GoRouter
+* **Outside services**: Safaricom Daraja (M-Pesa sandbox), Africa's Talking (SMS), Firebase (push messages, optional)
+
+## Documentation
+
+| Document | Read it to learn |
+|---|---|
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the code is organised, and how to add things. **Developers start here** |
+| [REQUIREMENTS](docs/REQUIREMENTS.md) | What Zeidi must do, and how we know that it does |
+| [FLOWS](docs/FLOWS.md) | Every status of a job, and who can change it |
+| [API](docs/API.md) | How the app talks to the server |
+| [DECISIONS](docs/DECISIONS.md) | What was decided, and why |
+| [SECURITY](docs/SECURITY.md) | The security rules, and which attack each step stops |
+| [PLAN](docs/PLAN.md) and [LATER](docs/LATER.md) | What is built next, and ideas for after that |
+| [DESIGN](docs/design/DESIGN.md) | Logo, colours, wording and screens |
 
 ---
 
-## 🚀 How to Run the Project Locally
+## How to run it on your computer
 
-To run this project on your machine, you will need to run the Database, the Backend, and the Frontend separately.
+You need three windows: one for the database, one for the server and one for the app.
 
 ### Prerequisites
 * [Docker](https://docs.docker.com/get-docker/) (for running PostGIS easily)
 * [Java 21](https://adoptium.net/) & Maven
 * [Flutter SDK](https://docs.flutter.dev/get-started/install)
-* (Optional) Firebase project for Push Notifications
-* (Optional) Safaricom Daraja Sandbox Account for M-Pesa
+* Optional: a Safaricom Daraja sandbox account, to try the M-Pesa request
 
-### 1. Start the Database
-The backend requires a PostgreSQL database with the PostGIS extension for spatial queries. The easiest way is via Docker:
+### 1. Start the database
 ```bash
-docker run --name tasker-db \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_DB=tasker_dev \
-  -p 5432:5432 \
-  -d postgis/postgis:16-3.4
+docker compose up -d --wait
 ```
+It listens on port **5433**, so it does not clash with a PostgreSQL already installed on your machine. To start again with an empty database (this deletes all local data): `docker compose down -v`, then the command above.
 
-### 2. Run the Spring Boot Backend
-The backend uses Flyway to automatically create the tables and seed dummy users (e.g., `dan@example.com` / `password123`) when it starts up.
+### 2. Start the server
+It creates the tables and adds the test accounts below.
 
 ```bash
 cd tasker-backend
 
-# Run with the 'dev' profile (which connects to the local Docker database)
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-**Environment Variables (Optional):**
-If you want to test M-Pesa or Firebase, you can pass the following environment variables before running the backend:
-* `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `MPESA_CALLBACK_BASE_URL` (Requires Ngrok for local testing)
-* `JWT_SECRET` (For overriding the default dev JWT secret)
+The `dev` profile needs no keys. Without M-Pesa sandbox keys, a payment request fails with a clear message. To try the sandbox, set `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `MPESA_SHORTCODE` and `MPESA_CALLBACK_BASE_URL` before starting. Never write keys into a file in this repository.
 
-For Firebase, generate a service account JSON and place it in the project root, then update `app.firebase.config.path` in `application.yml`.
-
-### 3. Run the Flutter Frontend
-Before running the frontend, you must add your Google Maps API key to the Android manifest.
-
-1. Open `tasker-frontend/android/app/src/main/AndroidManifest.xml`.
-2. Find the `<meta-data android:name="com.google.android.geo.API_KEY" .../>` tag and replace `YOUR_API_KEY_HERE` with your actual Google Maps API key.
-3. (Optional) Run `flutterfire configure` if you want to set up your own Firebase project for push notifications.
-
-Run the app:
+### 3. Start the app
 ```bash
 cd tasker-frontend
 flutter pub get
-flutter run
+flutter run -d linux                          # a desktop window
+flutter run --profile -d web-server --web-port 3000   # or: open http://localhost:3000 in a browser (starting takes 1 to 2 minutes)
 ```
+On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/v1/`.
 
-### 4. Test Accounts
-The database is pre-seeded with users centered around Ongata Rongai. All passwords are `password123`.
-* **Client**: `alice@example.com`
-* **Provider (Plumbing/Electrical)**: `dan@example.com`
-* **Provider (Cleaning)**: `eve@example.com`
+### Run it as an installable website (PWA)
+The commands above are for developing. To install it and open it without internet, build the finished website (needs Node.js and Python 3). Keep the database and server running, then in the project folder:
+```bash
+scripts/build-web.sh --dart-define=API_BASE_URL=http://localhost:8080/api/v1/
+python3 -m http.server 3000 --bind 127.0.0.1 --directory tasker-frontend/build/web
+```
+Open <http://localhost:3000> in Chrome and choose the install icon in the address bar. This works on this computer only: a phone needs the website on an `https` address.
+
+### 4. Test accounts
+Log in with the phone number. All passwords are `password123`. SMS codes appear in the server's window.
+* **Client**: `0711111111`
+* **Provider (House cleaning, and Plumbing while it is hidden)**: `0744444444`
+* **Provider (House cleaning and Cleaning help)**: `0755555555`
+* **Admin**: `0700000000` (needs an authenticator app, and there are no admin screens yet)
+
+### 5. Try a booking
+1. Log in as the client, choose **House cleaning**, and fill in the form. If the browser does not share your location, choose the area from the list.
+2. Ask **Dan**. The page now says that you are waiting for an answer.
+3. In a private browser window, log in as Dan (`0744444444`), open the request and tap **Accept**.
+4. The client's page shows "Dan Provider said yes" within 20 seconds, with a **Pay** button. Without sandbox keys, paying stops with the message that you have not paid.
+
+If your computer is outside Ongata Rongai and shares its location, the server says that we do not work there yet. Tap **The job is somewhere else** and choose the area.
 
 ---
 
+## Checks
+GitHub Actions runs these on every push. You can run the same scripts here (Docker must be running):
+
+| Script | Checks |
+|---|---|
+| `scripts/check-backend.sh` | Builds the server and runs all its tests on a real PostgreSQL |
+| `scripts/check-migrations.sh` | The finished server starts on an empty database |
+| `scripts/check-app.sh` | App analysis and tests |
+| `scripts/check-android.sh` | The Android app builds (needs the Android SDK) |
+| `scripts/check-website.sh` | The website opens in Chrome, is small enough, and works offline |
+| `scripts/check-safety.sh` | No committed secrets, unsafe libraries, or fakes in the finished server |
+
+If Chrome has another name on your computer, set `CHROME_EXECUTABLE` first.
+
 ## Deployment
-A `render.yaml` blueprint is included in the `tasker-backend` folder for easy 1-click deployment to [Render](https://render.com), which will provision both the Web Service (Docker runtime) and a managed PostgreSQL database.
+`render.yaml` describes the server and its database for [Render](https://render.com). The server refuses to start until every secret in `.env.example` is set there. Only the M-Pesa sandbox is accepted.

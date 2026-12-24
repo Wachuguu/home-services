@@ -1,57 +1,21 @@
+/// One provider a client can choose, with the full price for this job.
 class ProviderMatch {
   final String providerId;
-  final String fullName;
-  final String phoneNumber;
-  final double distanceKm;
+  final String name;
+  final String? photoUrl;
   final double rating;
-  final int totalReviews;
-  final double? hourlyRate;
-  final int? experienceYears;
-  final bool verified;
-  final String? profileImageUrl;
+  final int reviews;
 
-  const ProviderMatch({
-    required this.providerId,
-    required this.fullName,
-    required this.phoneNumber,
-    required this.distanceKm,
-    required this.rating,
-    required this.totalReviews,
-    this.hourlyRate,
-    this.experienceYears,
-    this.verified = false,
-    this.profileImageUrl,
-  });
+  /// Rounded up to whole kilometres. Empty when unknown.
+  final int? distanceKm;
+  final int priceKes;
 
-  String get id => providerId;
-
-  factory ProviderMatch.fromJson(Map<String, dynamic> json) {
-    return ProviderMatch(
-      providerId: json['providerId']?.toString() ?? '',
-      fullName: json['fullName'] ?? '',
-      phoneNumber: json['phoneNumber'] ?? '',
-      distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
-      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
-      totalReviews: (json['totalReviews'] as num?)?.toInt() ?? 0,
-      hourlyRate: (json['hourlyRate'] as num?)?.toDouble(),
-      experienceYears: (json['experienceYears'] as num?)?.toInt(),
-      verified: json['verified'] ?? false,
-      profileImageUrl: json['profileImageUrl'],
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'providerId': providerId,
-      'fullName': fullName,
-      'phoneNumber': phoneNumber,
-      'distanceKm': distanceKm,
-      'rating': rating,
-      'totalReviews': totalReviews,
-      'hourlyRate': hourlyRate,
-      'experienceYears': experienceYears,
-      'verified': verified,
-      'profileImageUrl': profileImageUrl,
-    };
-  }
+  ProviderMatch.fromJson(Map<String, dynamic> json)
+      : providerId = json['providerId'],
+        name = json['name'],
+        photoUrl = json['photoUrl'],
+        rating = (json['rating'] as num?)?.toDouble() ?? 0,
+        reviews = json['reviews'] ?? 0,
+        distanceKm = json['distanceKm'],
+        priceKes = json['priceKes'];
 }

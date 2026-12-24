@@ -1,0 +1,35 @@
+package com.tasker;
+
+import com.jayway.jsonpath.JsonPath;
+import com.tasker.support.IntegrationTest;
+import com.tasker.support.People;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** A-19, A-26: people see the open services only, without an account. */
+class ServicesTest extends IntegrationTest {
+
+    @Test
+    void onlyOpenServicesAreListed() throws Exception {
+        String body = mvc.perform(get("/api/v1/services")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        List<String> names = JsonPath.read(body, "$[*].name");
+        assertThat(names).containsExactlyInAnyOrder("House cleaning", "Cleaning help");
+    }
+
+    @Test
+    void aHiddenServiceCannotBeOpenedOrBooked() throws Exception {
+        Integer plumbing = db.queryForObject("SELECT id FROM services WHERE name = 'Plumbing'", Integer.class);
+
+        mvc.perform(get("/api/v1/services/" + plumbing)).andExpect(status().isNotFound());
+
+        String client = people.verified("Amina", "0711000001", "CLIENT");
+        assertThat(people.post("jobs", client, People.cleaningRequest(plumbing, oneBedroom()), "key").getStatus()).isEqualTo(404);
+    }
+}

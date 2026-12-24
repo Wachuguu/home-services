@@ -1,51 +1,28 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../jobs/domain/models/job.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/datasources/job_remote_ds.dart';
+import '../../domain/models/job.dart';
 
-class JobController extends AsyncNotifier<List<Job>> {
-  @override
-  Future<List<Job>> build() async {
-    return fetchMyJobs();
-  }
+/// My jobs, newest first. Watching the user makes sure nobody sees the last person's jobs.
+final myJobsProvider = FutureProvider<List<Job>>((ref) async {
+  if (ref.watch(userIdProvider) == null) return [];
+  return ref.read(jobRemoteDsProvider).mine();
+});
 
-  Future<List<Job>> fetchMyJobs() async {
-    try {
-      return await ref.read(jobRemoteDsProvider).getMyJobs();
-    } on DioException {
-      throw Exception("Failed to load jobs. Please try again.");
-    } catch (e) {
-      throw Exception("An unexpected error occurred.");
-    }
-  }
+/// Requests waiting for this provider's answer.
+final requestsProvider = FutureProvider<List<Job>>((ref) async {
+  if (ref.watch(userIdProvider) == null) return [];
+  return ref.read(jobRemoteDsProvider).requests();
+});
 
-  Future<Job> createJob(Map<String, dynamic> data) async {
-    try {
-      final newJob = await ref.read(jobRemoteDsProvider).createJob(data);
-      ref.invalidateSelf();
-      return newJob;
-    } on DioException catch (e) {
-      String errorMessage = "Failed to create job.";
-      if (e.response?.data != null && e.response?.data is Map && e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      }
-      throw Exception(errorMessage);
-    }
-  }
+final jobProvider = FutureProvider.autoDispose.family<Job, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.read(jobRemoteDsProvider).job(id);
+});
 
-  Future<void> updateJobStatus(String jobId, String action) async {
-    try {
-      await ref.read(jobRemoteDsProvider).updateJobStatus(jobId, action);
-      ref.invalidateSelf();
-    } on DioException catch (e) {
-      String errorMessage = "Failed to update job status.";
-      if (e.response?.data != null && e.response?.data is Map && e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      }
-      throw Exception(errorMessage);
-    }
-  }
+/// After any change: load every place that shows jobs again.
+void refreshJobs(WidgetRef ref, String id) {
+  ref.invalidate(jobProvider(id));
+  ref.invalidate(myJobsProvider);
+  ref.invalidate(requestsProvider);
 }
-
-final jobControllerProvider =
-    AsyncNotifierProvider<JobController, List<Job>>(() => JobController());

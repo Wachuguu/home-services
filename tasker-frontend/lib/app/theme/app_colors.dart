@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// The colours of the current look. The new ones are in docs/design/DESIGN.md and come with task 3.6.
 abstract class AppColors {
   static const Color backgroundPrimary = Color(0xFF121212);
   static const Color backgroundSurface = Color(0xFF1E1E1E);

@@ -1,5 +1,7 @@
 # Tasker Engineering Roadmap & TODO
 
+> **Old document, kept for history.** It describes the first version of the app, before the redesign of 24 December 2026. The current work is in [PLAN.md](PLAN.md).
+
 This document tracks all missing, incomplete, and half-built functionality across the Tasker codebase. Items are organized by functional area and ranked in strict priority order with explicit severity labels:
 - **`[Blocker]`**: Must be implemented or fixed before any end-to-end user flow or production deployment can function.
 - **`[Should-Fix]`**: High-impact defect, data inconsistency, or missing capability required for a reliable production experience.

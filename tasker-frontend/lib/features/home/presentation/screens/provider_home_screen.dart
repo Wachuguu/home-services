@@ -1,11 +1,21 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/network/dio_client.dart';
+import '../../../../shared/widgets/try_again.dart';
+import '../../../auth/domain/models/user.dart';
+import '../../../jobs/presentation/controllers/job_controller.dart';
+import '../../../jobs/presentation/widgets/job_card.dart';
 import '../widgets/stats_card.dart';
 import '../../../jobs/presentation/screens/job_list_screen.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 
+/// Where a provider starts: switch on or off, and answer requests.
 class ProviderHomeScreen extends ConsumerStatefulWidget {
   const ProviderHomeScreen({super.key});
 
@@ -15,7 +25,22 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   int _currentIndex = 0;
-  bool _isOnline = true;
+  bool? _switched;
+
+  /// The saved answer from the server, or what was just switched.
+  bool get _isOnline => _switched ?? ref.read(authControllerProvider).value?.isAvailable ?? false;
+
+  Future<void> _setOnline(bool online) async {
+    final before = _isOnline;
+    setState(() => _switched = online);
+    try {
+      await ref.read(dioClientProvider).put(ApiEndpoints.availability, data: {'isAvailable': online});
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() => _switched = before); // never show a switch that was not saved
+      showMessage(context, ApiError.from(e));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +48,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final user = authState.value;
 
     final tabs = [
-      _buildDashboardTab(user?.fullName ?? 'Provider'),
+      _buildDashboardTab(user),
       const JobListScreen(),
-      const Center(child: Text('Earnings Tab (Coming Soon)')),
+      const Center(child: Text('Your earnings will be shown here.')),
       const ProfileScreen(),
     ];
 
@@ -48,15 +73,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     );
   }
 
-  Widget _buildDashboardTab(String name) {
+  Widget _buildDashboardTab(User? user) {
     return SafeArea(
-      child: ListView(
+      child: RefreshIndicator(onRefresh: () => ref.refresh(requestsProvider.future), child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Welcome back,\n$name', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              Text('Welcome back,\n${user?.fullName ?? ''}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
@@ -69,7 +94,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     const SizedBox(width: 8),
                     Switch(
                       value: _isOnline,
-                      onChanged: (val) => setState(() => _isOnline = val),
+                      onChanged: _setOnline,
                       activeColor: AppColors.success,
                     ),
                   ],
@@ -78,33 +103,36 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
             ],
           ),
           const SizedBox(height: 32),
-          const Row(
+          Row(
             children: [
-              Expanded(child: StatsCard(title: 'Completed', value: '24', icon: Icons.check_circle_outline, color: AppColors.success)),
-              SizedBox(width: 16),
-              Expanded(child: StatsCard(title: 'Rating', value: '4.9', icon: Icons.star_outline, color: AppColors.warning)),
+              Expanded(child: StatsCard(title: 'Reviews', value: '${user?.totalReviews ?? 0}', icon: Icons.reviews_outlined, color: AppColors.success)),
+              const SizedBox(width: 16),
+              Expanded(
+                  child: StatsCard(
+                      title: 'Rating',
+                      value: (user?.totalReviews ?? 0) == 0 ? 'None yet' : user!.rating!.toStringAsFixed(1),
+                      icon: Icons.star_outline,
+                      color: AppColors.warning)),
             ],
           ),
           const SizedBox(height: 32),
           const Text('Incoming Requests', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          // Placeholder for incoming requests
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.backgroundSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: const Center(
-              child: Text('No new requests right now.\nStay online to receive jobs!', 
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textMuted),
+          ...ref.watch(requestsProvider).when(
+                loading: () => [const Center(child: CircularProgressIndicator())],
+                error: (e, _) => [TryAgain(error: e, onRetry: () => ref.invalidate(requestsProvider))],
+                data: (requests) => [
+                  if (requests.isEmpty)
+                    Text(_isOnline ? 'No requests right now. We send you an SMS when one comes.' : 'You are switched off, so clients cannot choose you.'),
+                  for (final job in requests)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: InkWell(onTap: () => context.push('/jobs/${job.id}'), child: JobCard(job: job)),
+                    ),
+                ],
               ),
-            ),
-          ),
         ],
-      ),
+      )),
     );
   }
 }

@@ -7,12 +7,11 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
+import java.time.Instant;
 import java.util.UUID;
 
+/** A client, provider or admin. Phone numbers are stored as +254..., one account per number. */
 @Entity
 @Table(name = "users")
 @Getter
@@ -52,13 +51,23 @@ public class User {
 
     private String fcmToken;
 
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private UserStatus status = UserStatus.ACTIVE;
+
+    private Instant phoneVerifiedAt;
+    private Instant approvedAt;
+    private Instant passwordResetAt;
+
+    // Admins only. Changed with SQL in AccountService.
+    @Column(insertable = false, updatable = false)
+    private String authenticatorSecret;
+    @Column(insertable = false, updatable = false)
+    private long authenticatorLastStep;
+
     @CreatedDate
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @LastModifiedDate
-    private LocalDateTime updatedAt;
-
-    @OneToMany(mappedBy = "provider")
-    @JsonIgnore
-    private List<ProviderSkill> skills;
+    private Instant updatedAt;
 }

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.UUID;
 
+/** Push messages to a phone. A failed message is logged and never stops the step that caused it. */
 @Service
 public class NotificationService {
     

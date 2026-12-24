@@ -5,9 +5,10 @@ import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
+/** A client's rating after a completed job. One per job. The screens and rules come in a later group. */
 @Entity
 @Table(name = "reviews")
 @Getter
@@ -37,5 +38,5 @@ public class Review {
     private String comment;
 
     @CreatedDate
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

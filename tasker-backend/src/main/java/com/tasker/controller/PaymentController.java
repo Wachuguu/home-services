@@ -11,8 +11,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+/** Asks for a payment and shows it. The server decides the amount. Group 4 of docs/PLAN.md replaces this with charges and refunds. */
 @RestController
-@RequestMapping("/api/payments")
+@RequestMapping("/api/v1/payments")
 public class PaymentController {
 
     private final PaymentService paymentService;
@@ -24,11 +25,12 @@ public class PaymentController {
     @PostMapping("/initiate")
     public ResponseEntity<PaymentResponse> initiatePayment(@AuthenticationPrincipal UserPrincipal principal,
                                                            @RequestBody @Valid InitiatePaymentRequest request) {
-        return ResponseEntity.ok(paymentService.initiatePayment(principal.getId(), request));
+        return ResponseEntity.ok(paymentService.initiatePayment(principal, request));
     }
 
     @GetMapping("/{jobId}")
-    public ResponseEntity<PaymentResponse> getPaymentByJobId(@PathVariable UUID jobId) {
-        return ResponseEntity.ok(paymentService.getPaymentByJobId(jobId));
+    public ResponseEntity<PaymentResponse> getPaymentByJobId(@PathVariable UUID jobId,
+                                                             @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(paymentService.getPaymentByJobId(jobId, principal));
     }
 }

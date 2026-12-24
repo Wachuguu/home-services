@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 
+/// The pattern behind the pages of the current look.
 class DynamicBackground extends StatelessWidget {
   final Widget child;
   final String? categoryName;

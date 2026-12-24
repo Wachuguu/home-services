@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dynamic_background.dart';
 
+/// The frame of every inner page: background, title bar and content.
 class AppScaffold extends StatelessWidget {
   final PreferredSizeWidget? appBar;
   final Widget body;

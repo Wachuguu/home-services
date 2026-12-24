@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../categories/domain/models/service_category.dart';
 import '../../data/datasources/category_remote_ds.dart';
 
+/// The list of services, shared by the home, services and booking screens.
 class CategoryController extends AsyncNotifier<List<ServiceCategory>> {
   @override
   Future<List<ServiceCategory>> build() async {
@@ -13,11 +15,9 @@ class CategoryController extends AsyncNotifier<List<ServiceCategory>> {
     try {
       return await ref.read(categoryRemoteDsProvider).getCategories();
     } on DioException catch (e) {
-      print('Category Fetch Error: $e');
-      throw Exception("Failed to load categories. Please try again.");
+      throw ApiError.from(e);
     } catch (e) {
-      print('Category Fetch Error: $e');
-      throw Exception("An unexpected error occurred.");
+      throw ApiError.from(e);
     }
   }
 }
