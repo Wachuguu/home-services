@@ -3,6 +3,7 @@ package com.tasker.job;
 import com.tasker.catalogue.Catalogue;
 import com.tasker.catalogue.Catalogue.PricingType;
 import com.tasker.catalogue.Catalogue.Question;
+import com.tasker.catalogue.Settings;
 import com.tasker.job.JobAccess.Opened;
 import com.tasker.job.JobRules.Role;
 import com.tasker.model.Job;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
@@ -32,7 +35,13 @@ public class JobViews {
                        String area, String estate, String landmark, Integer distanceKm,
                        Person client, Provider provider, Integer unitPriceKes, Integer priceKes, Integer youGetKes,
                        Invitation invitation, Instant payBy, List<Asked> questions, List<Question> canAsk,
-                       Set<JobStep> steps, List<UUID> photos, Instant createdAt) {}
+                       Set<JobStep> steps, List<UUID> photos, Visit visit, Instant createdAt) {}
+    /**
+     * The latest visit of a paid job. Never contains the code.
+     * @param codeLocked      too many wrong codes, so an admin must make a new one
+     * @param needsPhoto      for the provider: the phone gave no location at the door
+     */
+    public record Visit(Instant setOffFrom, Instant setOffAt, Instant arrivedAt, boolean codeLocked, boolean needsPhoto) {}
     public record Answer(String question, String answer) {}
     public record Person(UUID id, String name) {}
     public record Provider(UUID id, String name, String photoUrl, BigDecimal rating, int reviews) {}
@@ -50,14 +59,18 @@ public class JobViews {
     private final JdbcClient db;
     private final Catalogue catalogue;
     private final JobPhotos photos;
+    private final Settings settings;
+    private final Clock clock;
 
-    JobViews(JdbcClient db, Catalogue catalogue, JobPhotos photos) {
+    JobViews(JdbcClient db, Catalogue catalogue, JobPhotos photos, Settings settings, Clock clock) {
+        this.settings = settings;
+        this.clock = clock;
         this.photos = photos;
         this.db = db;
         this.catalogue = catalogue;
     }
 
-    View view(Opened opened) {
+    public View view(Opened opened) {
         Job job = opened.job();
         Role role = opened.role();
         boolean worker = role == Role.PROVIDER || role == Role.ASKED;
@@ -71,6 +84,7 @@ public class JobViews {
                         + "AND j.location IS NOT NULL AND u.location IS NOT NULL")
                 .params(job.getId(), opened.personId()).query(Integer.class).optional().orElse(null);
         Integer price = job.getPriceKes();
+        Visit visit = role == Role.ASKED ? null : visit(job, role);
         return new View(job.getId(), job.getStatus(), job.getService().getId(), job.getService().getName(), job.getService().getIconName(),
                 job.getPricingType(), size(job.getSizeId()), job.getHours(), job.getStartsAt(), job.getDescription(),
                 db.sql("SELECT question, answer FROM job_answers WHERE job_id = ? ORDER BY question_id").param(job.getId()).query(Answer.class).list(),
@@ -82,7 +96,18 @@ public class JobViews {
                 job.getUnitPriceKes(), price,
                 worker && price != null && job.getPricingType() != PricingType.QUOTE ? price - price * job.getCommissionPercent() / 100 : null,
                 invitation, job.getPayBy(), questions, role == Role.ASKED ? canAsk(job) : List.of(),
-                steps(job, role, invitation, questions), photos.visibleTo(opened), job.getCreatedAt());
+                steps(job, role, invitation, questions, visit), photos.visibleTo(opened), visit, job.getCreatedAt());
+    }
+
+    private Visit visit(Job job, Role role) {
+        return db.sql("SELECT set_off_at, arrived_at, wrong_tries FROM visits WHERE job_id = ? AND closed_at IS NULL ORDER BY created_at DESC LIMIT 1")
+                .param(job.getId()).query((row, n) -> new Visit(job.getStartsAt().minus(Duration.ofMinutes(settings.get("set_off_before_minutes"))),
+                        instant(row.getTimestamp(1)), instant(row.getTimestamp(2)), row.getInt(3) >= settings.get("wrong_start_codes"),
+                        role == Role.PROVIDER && photos.needsWorkArea(job))).optional().orElse(null);
+    }
+
+    private static Instant instant(java.sql.Timestamp time) {
+        return time == null ? null : time.toInstant();
     }
 
     /** The ready-made questions for this service that were not asked yet. */
@@ -113,7 +138,7 @@ public class JobViews {
         return id == null ? null : db.sql("SELECT name FROM service_sizes WHERE id = ?").param(id).query(String.class).single();
     }
 
-    private static Set<JobStep> steps(Job job, Role role, Invitation waiting, List<Asked> questions) {
+    private Set<JobStep> steps(Job job, Role role, Invitation waiting, List<Asked> questions, Visit visit) {
         Set<JobStep> steps = EnumSet.noneOf(JobStep.class);
         for (JobStep step : JobStep.values()) {
             if (!JobRules.next(job.getStatus(), step, role, job.getPricingType()).isEmpty()) {
@@ -123,6 +148,9 @@ public class JobViews {
         steps.remove(waiting == null ? JobStep.WITHDRAW_REQUEST : JobStep.CHOOSE_PROVIDER);
         if (questions.stream().noneMatch(question -> question.answer() == null)) {
             steps.remove(JobStep.ANSWER_QUESTION);
+        }
+        if (visit != null && clock.instant().isBefore(visit.setOffFrom())) {
+            steps.remove(JobStep.SET_OFF);
         }
         return steps;
     }

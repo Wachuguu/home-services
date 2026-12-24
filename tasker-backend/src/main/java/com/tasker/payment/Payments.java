@@ -14,6 +14,7 @@ import com.tasker.model.Job;
 import com.tasker.model.JobStatus;
 import com.tasker.payment.Charges.Charge;
 import com.tasker.security.UserPrincipal;
+import com.tasker.visit.OpenVisits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -67,6 +68,7 @@ public class Payments {
     private final Charges charges;
     private final Ledger ledger;
     private final Refunds refunds;
+    private final OpenVisits visits;
     private final PaymentGateway gateway;
     private final JobMessages messages;
     private final AdminActions actions;
@@ -74,12 +76,13 @@ public class Payments {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    Payments(JobAccess access, Charges charges, Ledger ledger, Refunds refunds, PaymentGateway gateway, JobMessages messages,
+    Payments(JobAccess access, Charges charges, Ledger ledger, Refunds refunds, OpenVisits visits, PaymentGateway gateway, JobMessages messages,
              AdminActions actions, JdbcClient db, TransactionTemplate tx, Clock clock) {
         this.access = access;
         this.charges = charges;
         this.ledger = ledger;
         this.refunds = refunds;
+        this.visits = visits;
         this.gateway = gateway;
         this.messages = messages;
         this.actions = actions;
@@ -282,9 +285,10 @@ public class Payments {
         String amount = "KES " + thousands(attempt.amountKes());
         if (applied) {
             access.move(opened, JobStep.PAYMENT_CONFIRMED, JobStatus.BOOKED);
+            String code = visits.open(jobId, job.getProvider().getId());
             String service = job.getService().getName();
             messages.sms(job.getClient(), "You paid " + amount + ". " + firstName(job.getProvider()) + " is booked for " + service
-                    + ". Open Zeidi to see how to reach each other.");
+                    + ". Your start code is " + code + ". Give it only at your door. Open Zeidi to see how to reach each other.");
             messages.sms(job.getProvider(), firstName(job.getClient()) + " has paid, so " + service + " is booked. Open Zeidi to see the place and how to reach each other.");
         } else {
             refunds.decide(jobId, id, attempt.amountKes(), "NOT_NEEDED");

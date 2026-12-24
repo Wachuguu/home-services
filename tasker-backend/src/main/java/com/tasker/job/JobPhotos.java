@@ -5,6 +5,7 @@ import com.tasker.exception.ApiException;
 import com.tasker.exception.ResourceNotFoundException;
 import com.tasker.job.JobAccess.Opened;
 import com.tasker.job.JobRules.Role;
+import com.tasker.model.Job;
 import com.tasker.model.JobStatus;
 import com.tasker.security.UserPrincipal;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,10 +42,33 @@ public class JobPhotos {
         if (ids(jobId).size() >= MOST) {
             throw ApiException.invalid("file", "You can add up to " + MOST + " photos. Remove one first.");
         }
-        byte[] photo = CleanPhoto.from(file).orElseThrow(() -> ApiException.invalid("file", "We could not read this photo. Try another one (JPEG or PNG)."));
+        UUID photo = save(jobId, "REQUEST", file);
         access.save(opened.job());
-        return db.sql("INSERT INTO job_photos (job_id, content, added_at) VALUES (?, ?, ?) RETURNING id")
-                .params(jobId, key.encrypt(photo), Timestamp.from(clock.instant())).query(UUID.class).single();
+        return photo;
+    }
+
+    /** Evidence for the admin when the provider's phone gave no location at the door (A-17). */
+    public UUID addWorkArea(UUID jobId, UserPrincipal person, byte[] file) {
+        Opened opened = access.lock(jobId, person);
+        if (opened.role() != Role.PROVIDER) {
+            throw new org.springframework.security.access.AccessDeniedException("Only the job's provider");
+        }
+        if (!needsWorkArea(opened.job())) {
+            throw JobRules.notNow();
+        }
+        return save(jobId, "WORK_AREA", file);
+    }
+
+    boolean needsWorkArea(Job job) {
+        return (job.getStatus() == JobStatus.IN_PROGRESS || job.getStatus() == JobStatus.INSPECTING)
+                && db.sql("SELECT (SELECT count(*) FROM location_checks WHERE job_id = :job AND moment = 'ARRIVE' AND result = 'MISSING') > "
+                        + "(SELECT count(*) FROM job_photos WHERE job_id = :job AND kind = 'WORK_AREA')").param("job", job.getId()).query(Boolean.class).single();
+    }
+
+    private UUID save(UUID jobId, String kind, byte[] file) {
+        byte[] photo = CleanPhoto.from(file).orElseThrow(() -> ApiException.invalid("file", "We could not read this photo. Try another one (JPEG or PNG)."));
+        return db.sql("INSERT INTO job_photos (job_id, kind, content, added_at) VALUES (?, ?, ?, ?) RETURNING id")
+                .params(jobId, kind, key.encrypt(photo), Timestamp.from(clock.instant())).query(UUID.class).single();
     }
 
     public void remove(UUID jobId, UserPrincipal person, UUID photoId) {
@@ -73,7 +97,7 @@ public class JobPhotos {
     }
 
     private List<UUID> ids(UUID jobId) {
-        return db.sql("SELECT id FROM job_photos WHERE job_id = ? ORDER BY added_at, id").param(jobId).query(UUID.class).list();
+        return db.sql("SELECT id FROM job_photos WHERE job_id = ? AND kind = 'REQUEST' ORDER BY added_at, id").param(jobId).query(UUID.class).list();
     }
 
     private static ResourceNotFoundException notFound(UUID photoId) {

@@ -166,7 +166,7 @@ public final class JobRules {
         }
     }
 
-    static ApiException notNow() {
+    public static ApiException notNow() {
         return new ApiException(HttpStatus.CONFLICT, "NOT_POSSIBLE_NOW", "This job has moved on. Open it again to see what you can do now.");
     }
 }
