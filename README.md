@@ -29,7 +29,7 @@ docker compose up -d --wait
 It listens on port **5433**, so it does not clash with a PostgreSQL already installed on your machine. To start again with an empty database (this deletes all local data): `docker compose down -v`, then the command above.
 
 ### 2. Run the Spring Boot Backend
-The backend uses Flyway to automatically create the tables and seed dummy users (e.g., `dan@test.com` / `password123`) when it starts up.
+The backend uses Flyway to automatically create the tables and adds the test accounts below when it starts with the `dev` profile.
 
 ```bash
 cd tasker-backend
@@ -62,8 +62,8 @@ flutter run -d linux   # a desktop window; or leave out '-d linux' to pick a pho
 ### 4. Test Accounts
 The database is pre-seeded with users centered around Ongata Rongai. All passwords are `password123`.
 * **Client**: `client1@test.com`
-* **Provider (Plumbing/Electrical)**: `dan@test.com`
-* **Provider (Cleaning)**: `eve@test.com`
+* **Provider (House cleaning, and Plumbing while it is hidden)**: `dan@test.com`
+* **Provider (House cleaning and Cleaning help)**: `eve@test.com`
 * **Admin**: `admin@test.com` (there are no admin screens yet)
 
 ---

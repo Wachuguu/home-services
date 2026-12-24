@@ -48,7 +48,7 @@ public class JobService {
     public JobResponse createJob(UUID clientId, CreateJobRequest request) {
         User client = userRepository.findById(clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", clientId));
-        ServiceCategory category = serviceCategoryRepository.findById(request.categoryId())
+        ServiceCategory category = serviceCategoryRepository.findByIdAndVisibleTrue(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("ServiceCategory", "id", request.categoryId()));
 
         Point location = geometryFactory.createPoint(new Coordinate(request.longitude(), request.latitude()));

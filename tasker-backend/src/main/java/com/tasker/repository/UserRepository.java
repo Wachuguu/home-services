@@ -31,6 +31,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "ST_Distance(u.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography) AS distance_meters " +
             "FROM users u " +
             "JOIN provider_skills ps ON u.id = ps.provider_id " +
+            "JOIN services s ON s.id = ps.category_id AND s.visible " +
             "WHERE u.role = 'PROVIDER' " +
             "AND u.is_available = true " +
             "AND ps.category_id = :categoryId " +

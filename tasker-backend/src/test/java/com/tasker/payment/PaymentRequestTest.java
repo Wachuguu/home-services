@@ -59,7 +59,7 @@ class PaymentRequestTest extends IntegrationTest {
     }
 
     private String createJob(String token) throws Exception {
-        Integer service = db.queryForObject("SELECT min(id) FROM service_categories", Integer.class);
+        Integer service = db.queryForObject("SELECT min(id) FROM services WHERE visible", Integer.class);
         return read(mvc.perform(post("/api/jobs").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"categoryId":%d,"title":"Test job","latitude":-1.39,"longitude":36.76}""".formatted(service)))

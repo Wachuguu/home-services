@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "service_categories")
+@Table(name = "services")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -22,5 +22,8 @@ public class ServiceCategory {
     private String description;
     private String iconName;
     private BigDecimal basePrice;
+
+    /** Clients can only see and book visible services. */
+    private boolean visible;
     private LocalDateTime createdAt;
 }
