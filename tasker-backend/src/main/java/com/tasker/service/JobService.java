@@ -1,5 +1,9 @@
 package com.tasker.service;
 
+import com.tasker.job.JobAccess;
+import com.tasker.job.JobAction;
+import com.tasker.security.UserPrincipal;
+import com.tasker.model.UserRole;
 import java.time.Clock;
 import com.tasker.dto.request.CreateJobRequest;
 import com.tasker.dto.response.JobResponse;
@@ -33,17 +37,20 @@ public class JobService {
     private final ServiceCategoryRepository serviceCategoryRepository;
     private final LocationService locationService;
     private final NotificationService notificationService;
+    private final JobAccess jobAccess;
     private final Clock clock;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     public JobService(JobRepository jobRepository, UserRepository userRepository,
                       ServiceCategoryRepository serviceCategoryRepository,
-                      LocationService locationService, NotificationService notificationService, Clock clock) {
+                      LocationService locationService, NotificationService notificationService,
+                      JobAccess jobAccess, Clock clock) {
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.serviceCategoryRepository = serviceCategoryRepository;
         this.locationService = locationService;
         this.notificationService = notificationService;
+        this.jobAccess = jobAccess;
         this.clock = clock;
     }
 
@@ -72,9 +79,9 @@ public class JobService {
         return JobResponse.fromEntity(job);
     }
 
-    public JobResponse getJob(UUID jobId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+    @Transactional(readOnly = true)
+    public JobResponse getJob(UUID jobId, UserPrincipal person) {
+        Job job = jobAccess.open(jobId, person, JobAction.VIEW);
         return JobResponse.fromEntity(job);
     }
 
@@ -89,15 +96,15 @@ public class JobService {
     }
 
     @Transactional
-    public JobResponse matchProvider(UUID jobId, UUID providerId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+    public JobResponse matchProvider(UUID jobId, UserPrincipal person, UUID providerId) {
+        Job job = jobAccess.open(jobId, person, JobAction.CHOOSE_PROVIDER);
         
         if (job.getStatus() != JobStatus.REQUESTED) {
             throw new InvalidJobStateException("Job must be in REQUESTED state to match a provider");
         }
 
         User provider = userRepository.findById(providerId)
+                .filter(user -> user.getRole() == UserRole.PROVIDER)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", providerId));
 
         job.setProvider(provider);
@@ -110,15 +117,11 @@ public class JobService {
     }
 
     @Transactional
-    public JobResponse startJob(UUID jobId, UUID providerId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+    public JobResponse startJob(UUID jobId, UserPrincipal person) {
+        Job job = jobAccess.open(jobId, person, JobAction.START);
 
         if (job.getStatus() != JobStatus.MATCHED) {
             throw new InvalidJobStateException("Job must be in MATCHED state to start");
-        }
-        if (!job.getProvider().getId().equals(providerId)) {
-            throw new InvalidJobStateException("Only the assigned provider can start the job");
         }
 
         job.setStatus(JobStatus.IN_PROGRESS);
@@ -129,15 +132,11 @@ public class JobService {
     }
 
     @Transactional
-    public JobResponse completeJob(UUID jobId, UUID providerId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+    public JobResponse completeJob(UUID jobId, UserPrincipal person) {
+        Job job = jobAccess.open(jobId, person, JobAction.FINISH);
 
         if (job.getStatus() != JobStatus.IN_PROGRESS) {
             throw new InvalidJobStateException("Job must be in IN_PROGRESS state to complete");
-        }
-        if (!job.getProvider().getId().equals(providerId)) {
-            throw new InvalidJobStateException("Only the assigned provider can complete the job");
         }
 
         job.setStatus(JobStatus.COMPLETED);
@@ -148,9 +147,8 @@ public class JobService {
     }
 
     @Transactional
-    public JobResponse cancelJob(UUID jobId, UUID userId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+    public JobResponse cancelJob(UUID jobId, UserPrincipal person) {
+        Job job = jobAccess.open(jobId, person, JobAction.CANCEL);
 
         if (job.getStatus() == JobStatus.COMPLETED || job.getStatus() == JobStatus.CANCELLED) {
             throw new InvalidJobStateException("Job cannot be cancelled in its current state");

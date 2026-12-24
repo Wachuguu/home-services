@@ -1,5 +1,7 @@
 package com.tasker;
 
+import com.tasker.job.JobAccess;
+import com.tasker.repository.JobRepository;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -14,6 +16,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
+import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -28,6 +34,13 @@ class ArchitectureTest {
             .orShould().callConstructor(java.util.Date.class)
             .orShould().callMethod(System.class, "currentTimeMillis")
             .because("tests must be able to move the time: use the " + Clock.class.getSimpleName());
+
+    @ArchTest
+    static final ArchRule jobsAreOnlyOpenedThroughJobAccess = noClasses()
+            .that().doNotHaveFullyQualifiedName(JobAccess.class.getName())
+            .should().callMethodWhere(target(owner(assignableTo(JobRepository.class)))
+                    .and(target(nameMatching("find(AndLock)?ById|findAll.*|getReferenceById|getById|getOne|findByStatus|delete.*"))))
+            .because("a missing check would show or change someone else's job");
 
     @ArchTest
     static final ArchRule databaseEntitiesNeverLeaveTheServer = methods()

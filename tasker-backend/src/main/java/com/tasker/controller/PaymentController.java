@@ -24,11 +24,12 @@ public class PaymentController {
     @PostMapping("/initiate")
     public ResponseEntity<PaymentResponse> initiatePayment(@AuthenticationPrincipal UserPrincipal principal,
                                                            @RequestBody @Valid InitiatePaymentRequest request) {
-        return ResponseEntity.ok(paymentService.initiatePayment(principal.getId(), request));
+        return ResponseEntity.ok(paymentService.initiatePayment(principal, request));
     }
 
     @GetMapping("/{jobId}")
-    public ResponseEntity<PaymentResponse> getPaymentByJobId(@PathVariable UUID jobId) {
-        return ResponseEntity.ok(paymentService.getPaymentByJobId(jobId));
+    public ResponseEntity<PaymentResponse> getPaymentByJobId(@PathVariable UUID jobId,
+                                                             @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(paymentService.getPaymentByJobId(jobId, principal));
     }
 }

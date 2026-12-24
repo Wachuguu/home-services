@@ -32,8 +32,8 @@ public class JobController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<JobResponse> getJob(@PathVariable UUID id) {
-        return ResponseEntity.ok(jobService.getJob(id));
+    public ResponseEntity<JobResponse> getJob(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(jobService.getJob(id, principal));
     }
 
     @GetMapping("/my-jobs")
@@ -46,22 +46,23 @@ public class JobController {
     }
 
     @PostMapping("/{id}/match")
-    public ResponseEntity<JobResponse> matchProvider(@PathVariable UUID id, @RequestBody @Valid ChooseProviderRequest request) {
-        return ResponseEntity.ok(jobService.matchProvider(id, request.providerId()));
+    public ResponseEntity<JobResponse> matchProvider(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal,
+                                                     @RequestBody @Valid ChooseProviderRequest request) {
+        return ResponseEntity.ok(jobService.matchProvider(id, principal, request.providerId()));
     }
 
     @PutMapping("/{id}/start")
     public ResponseEntity<JobResponse> startJob(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(jobService.startJob(id, principal.getId()));
+        return ResponseEntity.ok(jobService.startJob(id, principal));
     }
 
     @PutMapping("/{id}/complete")
     public ResponseEntity<JobResponse> completeJob(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(jobService.completeJob(id, principal.getId()));
+        return ResponseEntity.ok(jobService.completeJob(id, principal));
     }
 
     @PutMapping("/{id}/cancel")
     public ResponseEntity<JobResponse> cancelJob(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(jobService.cancelJob(id, principal.getId()));
+        return ResponseEntity.ok(jobService.cancelJob(id, principal));
     }
 }

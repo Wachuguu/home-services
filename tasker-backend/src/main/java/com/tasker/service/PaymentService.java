@@ -1,5 +1,8 @@
 package com.tasker.service;
 
+import com.tasker.job.JobAccess;
+import com.tasker.job.JobAction;
+import com.tasker.security.UserPrincipal;
 import java.time.Clock;
 import com.tasker.payment.GatewayResult;
 import com.tasker.payment.PaymentGateway;
@@ -29,21 +32,23 @@ public class PaymentService {
     private final JobRepository jobRepository;
     private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
+    private final JobAccess jobAccess;
     private final Clock clock;
 
     public PaymentService(PaymentRepository paymentRepository, JobRepository jobRepository,
-                          PaymentGateway paymentGateway, NotificationService notificationService, Clock clock) {
+                          PaymentGateway paymentGateway, NotificationService notificationService,
+                          JobAccess jobAccess, Clock clock) {
         this.paymentRepository = paymentRepository;
         this.jobRepository = jobRepository;
         this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
+        this.jobAccess = jobAccess;
         this.clock = clock;
     }
 
     @Transactional
-    public PaymentResponse initiatePayment(UUID clientId, InitiatePaymentRequest request) {
-        Job job = jobRepository.findById(request.jobId())
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", request.jobId()));
+    public PaymentResponse initiatePayment(UserPrincipal person, InitiatePaymentRequest request) {
+        Job job = jobAccess.open(request.jobId(), person, JobAction.PAY);
 
         if (job.getStatus() == JobStatus.COMPLETED || job.getStatus() == JobStatus.CANCELLED) {
             throw new InvalidJobStateException("This job is finished or cancelled, so it cannot be paid.");
@@ -132,7 +137,9 @@ public class PaymentService {
         // Handle B2C result
     }
 
-    public PaymentResponse getPaymentByJobId(UUID jobId) {
+    @Transactional(readOnly = true)
+    public PaymentResponse getPaymentByJobId(UUID jobId, UserPrincipal person) {
+        jobAccess.open(jobId, person, JobAction.VIEW_PAYMENTS);
         Payment payment = paymentRepository.findByJobId(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment", "jobId", jobId));
         return PaymentResponse.fromEntity(payment);
