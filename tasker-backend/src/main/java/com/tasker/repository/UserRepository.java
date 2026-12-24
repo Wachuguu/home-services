@@ -30,8 +30,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "JOIN provider_skills ps ON u.id = ps.provider_id " +
             "JOIN services s ON s.id = ps.category_id AND s.visible " +
             "WHERE u.role = 'PROVIDER' " +
-            "AND u.is_available = true AND u.status = 'ACTIVE' AND u.phone_verified_at IS NOT NULL " +
-            "AND ps.category_id = :categoryId " +
+            "AND u.is_available = true AND u.status = 'ACTIVE' AND u.phone_verified_at IS NOT NULL AND u.approved_at IS NOT NULL " +
+            "AND ps.category_id = :categoryId AND ps.verified " +
             "AND u.location IS NOT NULL " +
             "AND ST_DWithin(u.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, :radiusMeters) " +
             "ORDER BY distance_meters ASC " +

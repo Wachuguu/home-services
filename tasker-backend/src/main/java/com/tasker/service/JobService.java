@@ -112,7 +112,7 @@ public class JobService {
 
         User provider = userRepository.findById(providerId)
                 .filter(user -> user.getRole() == UserRole.PROVIDER && user.getStatus() == UserStatus.ACTIVE
-                        && user.getPhoneVerifiedAt() != null)
+                        && user.getPhoneVerifiedAt() != null && user.getApprovedAt() != null)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", providerId));
 
         job.setProvider(provider);

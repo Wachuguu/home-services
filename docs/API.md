@@ -60,7 +60,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 | `POST me/phone/code`, `POST me/phone/verify` `{code}` | everyone, once |
 | `GET me`, `PATCH me`, `POST me/devices` | everyone |
 | `GET jobs` | own jobs |
-| `POST me/application`, `GET me/application`, `POST me/application/files` | provider |
+| `GET me/application`, `POST me/application` `{services, referees}`, `POST me/application/files` (`kind` = ID_FRONT, ID_BACK or SELFIE, and `file`) | provider |
 | `GET me/prices`, `PUT me/prices` | provider |
 | `PUT me/availability`, `PUT me/payout-number` | provider |
 | `GET me/requests`, `GET me/earnings` | provider |
@@ -124,7 +124,7 @@ Admin login needs a second factor. Every action needs a reason and is recorded.
 | `POST admin/jobs/{id}/freeze`, `unfreeze` | While frozen: no automatic completion, payout or refund |
 | `GET admin/jobs/{id}` | Full history |
 | `GET admin/providers`, `providers/{id}`, `providers/{id}/files` | |
-| `POST admin/providers/{id}/approve`, `reject`, `suspend` | |
+| `POST admin/providers/{id}/approve` `{idChecked, refereesCalled, reason}`, `reject`, `suspend`, `unsuspend` `{reason}` | Opening an ID photo is recorded too |
 | `GET admin/services`, `POST`, `PATCH admin/services/{id}` | Type, sizes, questions, ranges, visible or hidden |
 | `GET admin/areas`, `PUT admin/areas` | Served areas |
 | `GET admin/settings`, `PATCH admin/settings` | Includes commission and the "SMS problems" switch |

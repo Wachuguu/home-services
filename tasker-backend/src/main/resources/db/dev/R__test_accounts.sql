@@ -39,4 +39,5 @@ JOIN services s ON s.name = k.service
 ON CONFLICT (provider_id, category_id) DO NOTHING;
 
 -- Verified, so that you can book at once. Sign up with a new number to see the SMS code step.
+UPDATE users SET approved_at = now() WHERE email LIKE '%@test.com' AND role = 'PROVIDER' AND approved_at IS NULL;
 UPDATE users SET phone_verified_at = now() WHERE email LIKE '%@test.com' AND phone_verified_at IS NULL;

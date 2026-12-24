@@ -94,7 +94,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (status.is5xxServerError()) {
             return broken(e);
         }
-        ApiError error = status.value() == 404
+        ApiError error = status.value() == 413
+                ? ApiError.of("TOO_LARGE", "This photo is too large. Use one under 1 MB.")
+                : status.value() == 404
                 ? ApiError.of("NOT_FOUND", "We cannot find this.")
                 : ApiError.of("INVALID_INPUT", "The app sent something we could not read. Please update the app and try again.");
         return ResponseEntity.status(status).headers(headers).body(error);

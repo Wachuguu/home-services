@@ -57,6 +57,7 @@ public class User {
     private UserStatus status = UserStatus.ACTIVE;
 
     private Instant phoneVerifiedAt;
+    private Instant approvedAt;
     private Instant passwordResetAt;
 
     // Admins only. Changed with SQL in AccountService.

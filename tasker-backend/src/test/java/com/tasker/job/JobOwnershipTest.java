@@ -131,8 +131,8 @@ class JobOwnershipTest extends IntegrationTest {
     }
 
     private UUID user(String name, String phone, String role) {
-        return db.queryForObject("INSERT INTO users (email, password_hash, full_name, phone_number, role, phone_verified_at) "
-                + "VALUES (?, 'x', ?, ?, ?, now()) RETURNING id", UUID.class, name + "@example.com", name, phone, role);
+        return db.queryForObject("INSERT INTO users (email, password_hash, full_name, phone_number, role, phone_verified_at, approved_at) "
+                + "VALUES (?, 'x', ?, ?, ?, now(), now()) RETURNING id", UUID.class, name + "@example.com", name, phone, role);
     }
 
     private UUID job(String status, UUID provider) {

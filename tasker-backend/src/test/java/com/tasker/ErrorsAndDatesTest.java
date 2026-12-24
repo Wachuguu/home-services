@@ -81,12 +81,11 @@ class ErrorsAndDatesTest extends IntegrationTest {
     @Test
     void adminAnswersNeverContainPasswords() throws Exception {
         people.register("Dan", "0711000002", "PROVIDER");
-        db.update("INSERT INTO provider_skills (provider_id, category_id) SELECT u.id, s.id FROM users u, services s "
-                + "WHERE s.name = 'House cleaning'");
+        db.update("INSERT INTO provider_applications (provider_id, status, submitted_at) SELECT id, 'PENDING', now() FROM users");
         String admin = adminToken();
 
-        mvc.perform(get("/api/v1/admin/providers/unverified-skills").header("Authorization", "Bearer " + admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].providerName").value("Dan"))
+        mvc.perform(get("/api/v1/admin/providers").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].fullName").value("Dan"))
                 .andExpect(content().string(not(containsString("assword"))))
                 .andExpect(content().string(not(containsString("$2a$"))));
     }
