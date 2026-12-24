@@ -1,0 +1,7 @@
+# Known library problems that we accept for now. Each needs a reason and an end date.
+# After that date the safety check fails again, so nothing is forgotten.
+
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867"
+effectiveUntil = 2027-03-31
+reason = "Affects encrypted login tokens (JWE) opened with a private key. We only accept signed tokens (HMAC) and hold no such key. No fixed version exists yet."
