@@ -29,7 +29,9 @@ flowchart LR
 | `provider` | Provider applications and the admin's decision |
 | `catalogue` | Services, sizes, areas, provider prices, and the numbers an admin can change |
 | `job` | Booking: who may do what, and when |
-| `payment`, `service` | M-Pesa and push messages. Payments are rebuilt in Group 4 |
+| `payment` | Charges, M-Pesa requests, messages and checks, refunds, and the ledger. `DarajaGateway` is the only class that talks to Safaricom |
+| `service` | Push messages |
+| `dev` | Pretend SMS and pretend M-Pesa for your own computer. Left out of the finished server |
 | `sms` | Sending SMS in the background |
 | `admin` | A permanent record of what admins do |
 | `exception` | One shape for every error answer |
@@ -78,6 +80,9 @@ Migrations are in `src/main/resources/db/migration`, and Flyway runs them at the
 | V6 | Sizes, questions, areas, prices, settings |
 | V7 | Booking: requests, answers, history |
 | V8 | Photos on a request |
+| V9 | Charges, the ledger, and M-Pesa's messages as received |
+| V10 | Payment requests, refunds, and each try to send one |
+| V11 | Who looked at a phone number or an exact place |
 
 Some rules live in the database itself, so two people tapping at the same moment cannot break them: one open request per job, one open question per job, one price per size, and records that cannot be edited.
 
@@ -97,6 +102,13 @@ Some rules live in the database itself, so two people tapping at the same moment
 - **Buttons follow the server.** A job arrives with `steps`, for example `["PAY", "CANCEL"]`. The app shows those and never guesses from the status.
 - **Retries are safe.** A booking is sent with a key. Sending the same one again gives the first job back.
 - **The look** follows [design/DESIGN.md](design/DESIGN.md). Build a page from `ZPage` and the other pieces in `look.dart`, so every page stays the same.
+
+## How money is handled
+
+1. **A payment is only real when M-Pesa says so to our own question.** Its messages only make us ask sooner (`Payments.message`, `PaymentChecks`).
+2. **Requests to M-Pesa are saved before they are sent, and sent outside the database transaction.** After a crash the result counts as unclear, never as failed or done.
+3. **An unclear result is never sent again.** Not a prompt, not a refund.
+4. **Every movement is written in the ledger** in the same transaction as the change it belongs to. The database refuses one that does not add up, and refuses to change old ones.
 
 ## Tests
 

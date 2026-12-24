@@ -20,6 +20,9 @@ class JobRemoteDs {
   /// The same [key] never makes a second job, so a retry after a lost answer is safe.
   Future<Job> request(Map<String, dynamic> body, String key) => _job('POST', ApiEndpoints.jobs, body: body, key: key);
 
+  /// Only answered for a paid job. The server records each look.
+  Future<Contact> contact(String id) async => Contact.fromJson((await _call('GET', ApiEndpoints.contact(id))).data);
+
   Future<Job> job(String id) => _job('GET', ApiEndpoints.jobById(id));
 
   Future<List<Job>> mine() => _list(ApiEndpoints.jobs, Job.fromJson);

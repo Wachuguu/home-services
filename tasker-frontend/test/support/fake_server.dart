@@ -42,6 +42,10 @@ class FakeServer implements HttpClientAdapter {
   Map<String, dynamic>? job;
   Map<String, dynamic>? choiceRefusal;
   Map<String, dynamic>? paymentRefusal;
+  bool losePaymentAnswers = false;
+  List<Map<String, dynamic>> payments = [];
+  List<Map<String, dynamic>> refunds = [];
+  Map<String, dynamic>? contact;
   List<Map<String, dynamic>> providers = [
     {'providerId': 'p1', 'name': 'Mary', 'rating': 4.8, 'reviews': 12, 'distanceKm': 2, 'priceKes': 2500}
   ];
@@ -122,8 +126,21 @@ class FakeServer implements HttpClientAdapter {
         return _json(200, providers);
       case ('POST', 'jobs/j1/invitations'):
         return choiceRefusal != null ? _json(409, choiceRefusal!) : _json(200, job ?? testJob);
-      case ('POST', 'payments/initiate'):
-        return paymentRefusal != null ? _json(503, paymentRefusal!) : _json(200, {'status': 'PENDING'});
+      case ('GET', 'jobs/j1/payments'):
+        final due = job?['status'] == 'ACCEPTED';
+        return _json(200, {'chargeId': due ? 'c1' : null, 'dueKes': due ? 2500 : null, 'testMode': true, 'payments': payments});
+      case ('POST', 'jobs/j1/payments'):
+        if (losePaymentAnswers) throw DioException.connectionError(requestOptions: options, reason: 'no signal');
+        if (paymentRefusal != null) return _json(503, paymentRefusal!);
+        payments = [
+          {'id': 'p2', 'chargeId': 'c1', 'state': 'ENTER_PIN', 'amountKes': 2500, 'phoneNumber': options.data['phoneNumber'], 'reason': null, 'receipt': null},
+          ...payments
+        ];
+        return _json(202, payments.first);
+      case ('GET', 'jobs/j1/refunds'):
+        return _json(200, refunds);
+      case ('GET', 'jobs/j1/contact'):
+        return contact == null ? _json(409, {'code': 'CONTACT_CLOSED', 'message': 'Closed.'}) : _json(200, contact!);
       case ('GET', 'me/prices'):
         return _json(200, [
           {'serviceId': 1, 'service': 'House cleaning', 'pricingType': 'FIXED', 'sizeId': 7, 'size': '1 bedroom', 'minKes': 1500, 'maxKes': 4200, 'priceKes': null},

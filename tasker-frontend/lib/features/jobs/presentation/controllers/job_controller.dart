@@ -20,6 +20,12 @@ final jobProvider = FutureProvider.autoDispose.family<Job, String>((ref, id) {
   return ref.read(jobRemoteDsProvider).job(id);
 });
 
+/// Kept while the page is open, because the server records each look.
+final contactProvider = FutureProvider.autoDispose.family<Contact, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.read(jobRemoteDsProvider).contact(id);
+});
+
 /// After any change: load every place that shows jobs again.
 void refreshJobs(WidgetRef ref, String id) {
   ref.invalidate(jobProvider(id));

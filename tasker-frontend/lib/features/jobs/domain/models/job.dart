@@ -66,6 +66,10 @@ class Job {
   /// For example "House cleaning, 1 bedroom" or "Cleaning help, 4 hours".
   String get title => [service, if (size != null) size, if (hours != null) '$hours hours'].join(', ');
 
+  /// Paid and not ended long ago: both sides may call each other. The server decides, this only avoids useless questions.
+  bool get mayHaveContact =>
+      const {'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION', 'DISPUTED'}.contains(status);
+
   static DateTime? _time(Object? text) => text == null ? null : DateTime.parse(text as String);
 }
 
@@ -81,4 +85,22 @@ class JobQuestion {
         text = json['question'] ?? json['text'] ?? '',
         choices = List<String>.from(json['choices'] ?? []),
         answer = json['answer'];
+}
+
+/// How to reach the other side of a paid job, and where it is.
+class Contact {
+  final String name;
+  final String phone;
+  final String estate;
+  final String landmark;
+  final double? latitude;
+  final double? longitude;
+
+  Contact.fromJson(Map<String, dynamic> json)
+      : name = json['name'],
+        phone = json['phoneNumber'],
+        estate = json['estate'],
+        landmark = json['landmark'],
+        latitude = (json['latitude'] as num?)?.toDouble(),
+        longitude = (json['longitude'] as num?)?.toDouble();
 }

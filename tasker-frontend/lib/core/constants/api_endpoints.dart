@@ -49,5 +49,7 @@ class ApiEndpoints {
   static const String adminProviders = 'admin/providers';
   static const String adminSettings = 'admin/settings';
 
-  static const String initiatePayment = 'payments/initiate';
+  static String payments(String jobId) => 'jobs/$jobId/payments';
+  static String refunds(String jobId) => 'jobs/$jobId/refunds';
+  static String contact(String jobId) => 'jobs/$jobId/contact';
 }

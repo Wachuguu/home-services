@@ -170,6 +170,22 @@ void main() {
     expect(server.requests.where((r) => r.path.startsWith('admin')), isEmpty);
   });
 
+  for (final state in ['ENTER_PIN', 'CHECKING', 'REVIEW', 'PAID', 'FAILED']) {
+    testWidgets('a payment that is $state fits a small phone with large letters', (tester) async {
+      savedLogin();
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final server = FakeServer()
+        ..job = {...testJob, 'status': state == 'PAID' ? 'BOOKED' : 'ACCEPTED', 'priceKes': 2500, 'provider': {'name': 'Mary Wanjiku'}, 'payBy': '2027-01-04T06:30:00Z', 'steps': []}
+        ..payments = [{'id': 'p1', 'chargeId': 'c1', 'state': state, 'amountKes': 2500, 'phoneNumber': '+254711000001', 'reason': 'The payment was cancelled on the phone.', 'receipt': null}];
+      final app = await openApp(tester, server, size: const Size(360, 640));
+      app.read(routerProvider).go('/payment/j1');
+      await wait(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Test mode'), findsOneWidget);
+    });
+  }
+
   // A layout that does not fit makes the test fail by itself.
   for (final (role, page) in [
     ('CLIENT', '/client-home'), ('CLIENT', '/jobs/create/1'), ('CLIENT', '/jobs/j1'), ('CLIENT', '/jobs/j1/providers'), ('CLIENT', '/payment/j1'),

@@ -38,7 +38,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
-This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J5, J7 and J32 except `book-again` and `events`. Until Group 4 a payment is asked for with `POST payments/initiate` `{jobId, phoneNumber}` and read with `GET payments/{jobId}`.
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J5, J6, J7 and J32 except `book-again` and `events`. For money: paying for a booking, the refund of money that a job does not need, contact details, and the admin's payment and refund actions. Paying for a quote or a change, refunds after cancelling, and payouts come in Groups 5 to 7.
 
 ### Public
 
@@ -52,7 +52,7 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `GET services` | Visible services, sizes, questions, and the lowest and highest current price in the area. No provider details |
 | `GET areas` | Names of the areas we serve, for a phone that gives no location |
 | `GET health` | Outside `/api/v1`, at `/actuator/health` |
-| `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed |
+| `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed. Kinds: `stk`, `transfer`, `transfer-timeout`, `transfer-check` |
 | `POST links/{linkId}/opened` | Random ID, sent by the page once it is open. Evidence only, shows no job data |
 | `POST hooks/sms/{token}` | SMS delivery reports, if available. Evidence only |
 
@@ -83,8 +83,9 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs/{id}/questions` `{questionId}` | chosen provider | J3 |
 | `POST jobs/{id}/questions/{qid}/answer` | client | J3 |
 | `POST jobs/{id}/accept`, `decline` | chosen provider | J5, J4 |
-| `POST jobs/{id}/payments` `{chargeId, phone}` | client | J6, J15, J18. No amount |
-| `GET jobs/{id}/payments`, `jobs/{id}/refunds` | client, admin | |
+| `POST jobs/{id}/payments` `{chargeId, phoneNumber}` | client | J6, J15, J18. No amount. 202: a prompt was sent. 200: there already is a payment, so nothing was sent. 503: M-Pesa did not take it |
+| `GET jobs/{id}/payments` | client, admin | `{chargeId, dueKes, payBy, testMode, payments}`. The state of a payment is `SENDING`, `ENTER_PIN`, `CHECKING`, `REVIEW`, `PAID` or `FAILED` |
+| `GET jobs/{id}/refunds` | client, admin | The state is `WAITING`, `SENT`, `DELAYED` or `DONE` |
 | `GET jobs/{id}/contact` | participants after payment | each view recorded |
 | `GET jobs/{id}/code` | client, until used | |
 | `GET jobs/{id}/shopping-list`, `PUT jobs/{id}/shopping-list` | participants read; job's provider writes, from payment | |

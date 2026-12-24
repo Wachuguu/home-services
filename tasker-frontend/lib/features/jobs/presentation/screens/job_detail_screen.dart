@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/brand.dart';
 import '../../../../core/constants/api_endpoints.dart';
@@ -10,7 +11,10 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/photos/photos.dart';
 import '../../../../core/utils/kenya_time.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/look.dart';
+import '../../../payment/data/datasources/payment_remote_ds.dart';
+import '../../../payment/domain/payment.dart';
 import '../../data/datasources/job_remote_ds.dart';
 import '../../domain/models/job.dart';
 import '../controllers/job_controller.dart';
@@ -75,12 +79,17 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     final (title, subtitle) = _now(job);
     final asked = job.steps.contains('ACCEPT');
     final open = job.questions.where((q) => q.answer == null).toList();
+    final isClient = job.clientName != null;
+    final contact = job.mayHaveContact ? ref.watch(contactProvider(id)).valueOrNull : null;
+    final refunds = isClient ? ref.watch(refundsProvider(id)).valueOrNull ?? const <Refund>[] : const <Refund>[];
     return ZPage(
       title: title,
       subtitle: subtitle,
       back: 'Back',
       onRefresh: () => ref.refresh(jobProvider(id).future),
       bottom: [
+        if (contact != null)
+          MainButton('Call ${contact.name.split(' ').first}', onPressed: () => _openOutside(Uri(scheme: 'tel', path: contact.phone))),
         if (asked) ...[
           const Small('You see the address and phone number after the client pays.'),
           MainButton('Accept${job.youGetKes == null ? '' : ' for ${kes(job.youGetKes!)}'}',
@@ -99,6 +108,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           QuietButton('Cancel this job', danger: true, onPressed: _busy ? null : () => _cancel(job)),
       ],
       children: [
+        for (final refund in refunds) Panel(_refundText(refund), title: 'Your refund:'),
         // For the client: what the provider wants to know comes first.
         if (job.steps.contains('ANSWER_QUESTION'))
           for (final question in open)
@@ -109,13 +119,19 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
               value: kes(job.youGetKes!),
               text: 'Client pays ${kes(job.priceKes!)}. ${Brand.name} keeps ${kes(job.priceKes! - job.youGetKes!)}.'),
         if (job.clientName != null && job.status != 'CANCELLED') _Progress(job: job),
+        if (contact != null) ...[
+          InfoCard([(isClient ? 'Provider' : 'Client', contact.name), ('Phone', localPhone(contact.phone))]),
+          if (!isClient && contact.latitude != null)
+            SideButton('Show the place on a map',
+                onPressed: () => _openOutside(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${contact.latitude},${contact.longitude}'}))),
+        ],
         InfoCard([
           if (!asked) ('Job', job.title),
           ('When', kenyaTime(job.startsAt)),
-          ('Where', [if (job.estate != null) job.estate!, job.area].join(', ')),
-          if (job.landmark != null) ('Landmark', job.landmark!),
+          ('Where', [if ((job.estate ?? contact?.estate) case final estate?) estate, job.area].join(', ')),
+          if ((job.landmark ?? contact?.landmark) case final landmark?) ('Landmark', landmark),
           if (job.distanceKm != null) ('Distance', 'About ${job.distanceKm} km'),
-          if (job.clientName != null && job.providerName != null) ('Provider', job.providerName!),
+          if (job.clientName != null && job.providerName != null && contact == null) ('Provider', job.providerName!),
           if (job.youGetKes == null && job.priceKes != null) (job.pricingType == 'QUOTE' ? 'Call-out fee' : 'Price', kes(job.priceKes!)),
           for (final answer in job.answers) (answer.question, answer.answer),
           for (final question in job.questions)
@@ -132,6 +148,22 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         ],
       ],
     );
+  }
+
+  /// The phone's own dialler or map.
+  Future<void> _openOutside(Uri address) async {
+    final opened = await launchUrl(address, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!opened && mounted) showMessage(context, 'This device cannot open it. The number is shown on this page.');
+  }
+
+  static String _refundText(Refund refund) {
+    final (amount, phone) = (kes(refund.amountKes), localPhone(refund.phone));
+    return switch (refund.state) {
+      'DONE' => '$amount is back on $phone.${refund.receipt == null ? '' : ' M-Pesa receipt ${refund.receipt}.'}',
+      'DELAYED' => 'Sending $amount to $phone takes longer than normal. Our team is on it. You have nothing to do.',
+      'SENT' => '$amount is on its way back to $phone.',
+      _ => 'We are sending $amount back to $phone.',
+    };
   }
 
   List<Widget> _photos(Job job) {

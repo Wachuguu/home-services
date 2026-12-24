@@ -78,7 +78,7 @@ void main() {
     await wait(tester);
     expect(find.text('Check your phone'), findsNothing);
     expect(find.textContaining('You have not paid'), findsOneWidget);
-    expect(server.to('payments/initiate').single.data.keys, unorderedEquals(['jobId', 'phoneNumber']), reason: 'the server knows the price');
+    expect(server.to('jobs/j1/payments').singleWhere((r) => r.method == 'POST').data.keys, unorderedEquals(['chargeId', 'phoneNumber']), reason: 'the server knows the price');
   });
 
   testWidgets('a provider sees a request and accepts it', (tester) async {

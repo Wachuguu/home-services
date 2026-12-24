@@ -8,10 +8,10 @@
 
 | | Client | Provider | Admin |
 |---|---|---|---|
-| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, cancel | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
-| **On the server only** | | | Suspend a provider, change services, areas and price ranges |
+| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, pay by M-Pesa (test mode), see every state of the payment and of money that goes back, call the provider after paying, cancel before paying | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back. After the client has paid: see the exact place and phone number | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
+| **On the server only** | | | Suspend a provider, change services, areas and price ranges. Look into payments and refunds with an unclear result, ask M-Pesa again, send a failed refund again |
 
-**Not built yet:** confirmed payments, the start code at the door, the visit itself, refunds, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+**Not built yet:** cancelling a job that is already paid, the start code at the door, the visit itself, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Built with
 
@@ -59,7 +59,16 @@ cd tasker-backend
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-The `dev` profile needs no keys. Without M-Pesa sandbox keys, a payment request fails with a clear message. To try the sandbox, set `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `MPESA_SHORTCODE` and `MPESA_CALLBACK_BASE_URL` before starting. Never write keys into a file in this repository.
+The `dev` profile needs no keys. Without them, a **pretend M-Pesa** answers: no phone rings and no money moves, and every payment succeeds after about 15 seconds. The end of the M-Pesa number chooses something else:
+
+| Number ends with | What happens |
+|---|---|
+| 91 | Not enough money |
+| 92 | Cancelled on the phone |
+| 93 | M-Pesa does not take the request |
+| 94 | No answer for a long time |
+
+The pretend M-Pesa is not inside the finished server. To use Safaricom's sandbox instead, set the `MPESA_` names from [.env.example](.env.example) before starting. `MPESA_CALLBACK_BASE_URL` must be a public https address, or M-Pesa's messages cannot reach the server. Never write keys into a file in this repository.
 
 ### 3. Start the app
 ```bash

@@ -69,6 +69,8 @@ Progress: finished on 24 December 2026.
 
 ### Group 4: Money in
 
+Finished 24 December 2026.
+
 | Task | What | Requirements |
 |---|---|---|
 | 4.1 **T** | Charges, ledger, money formula with every example | PAY-06, PAY-07 |

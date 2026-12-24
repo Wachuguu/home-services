@@ -56,7 +56,7 @@ public class Payments {
 
     /** @param receipt empty while M-Pesa has not told us the number yet
      *  @param reason  only for a failed payment */
-    public record PaymentView(UUID id, State state, int amountKes, String phoneNumber, String receipt, String reason, Instant createdAt) {}
+    public record PaymentView(UUID id, UUID chargeId, State state, int amountKes, String phoneNumber, String receipt, String reason, Instant createdAt) {}
     /** @param chargeId what can be paid now, or empty */
     public record Overview(UUID chargeId, Integer dueKes, Instant payBy, boolean testMode, List<PaymentView> payments) {}
     public record Asked(PaymentView payment, boolean sentNow) {}
@@ -183,7 +183,7 @@ public class Payments {
             case SUCCEEDED -> State.PAID;
             case FAILED -> State.FAILED;
         };
-        return new PaymentView(attempt.id(), state, attempt.amountKes(), attempt.phone(), state == State.PAID ? attempt.receipt() : null,
+        return new PaymentView(attempt.id(), attempt.chargeId(), state, attempt.amountKes(), attempt.phone(), state == State.PAID ? attempt.receipt() : null,
                 state == State.FAILED ? reason(attempt.failure()) : null, attempt.createdAt());
     }
 
