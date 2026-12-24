@@ -14,7 +14,7 @@ class PaymentRequestTest extends IntegrationTest {
 
     @Test
     void acceptedRequestIsWaitingNotPaid() throws Exception {
-        String client = registerAndGetToken();
+        String client = people.verified("Amina", "0711000001", "CLIENT");
         String job = createJob(client);
 
         pay(client, job).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
@@ -25,7 +25,7 @@ class PaymentRequestTest extends IntegrationTest {
 
     @Test
     void refusedRequestIsAnErrorAndSavesNoPayment() throws Exception {
-        String client = registerAndGetToken();
+        String client = people.verified("Amina", "0711000001", "CLIENT");
         String job = createJob(client);
         mpesa.nextAnswer(new GatewayResult.Rejected("test"));
 
@@ -36,7 +36,7 @@ class PaymentRequestTest extends IntegrationTest {
 
     @Test
     void unclearAnswerIsKeptAsWaiting() throws Exception {
-        String client = registerAndGetToken();
+        String client = people.verified("Amina", "0711000001", "CLIENT");
         String job = createJob(client);
         mpesa.nextAnswer(new GatewayResult.Unknown("test"));
 
@@ -46,21 +46,15 @@ class PaymentRequestTest extends IntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions pay(String token, String job) throws Exception {
-        return mvc.perform(post("/api/payments/initiate").header("Authorization", "Bearer " + token)
+        return mvc.perform(post("/api/v1/payments/initiate").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"jobId":"%s","phoneNumber":"254711000001","amount":1500}""".formatted(job)));
     }
 
-    private String registerAndGetToken() throws Exception {
-        return read(mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"amina@example.com","password":"long enough password","fullName":"Amina",
-                 "phoneNumber":"0711000001","role":"CLIENT"}""")).andExpect(status().isCreated()), "$.token");
-    }
-
     private String createJob(String token) throws Exception {
         Integer service = db.queryForObject("SELECT min(id) FROM services WHERE visible", Integer.class);
-        return read(mvc.perform(post("/api/jobs").header("Authorization", "Bearer " + token)
+        return read(mvc.perform(post("/api/v1/jobs").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"categoryId":%d,"title":"Test job","latitude":-1.39,"longitude":36.76}""".formatted(service)))
                 .andExpect(status().isCreated()), "$.id");

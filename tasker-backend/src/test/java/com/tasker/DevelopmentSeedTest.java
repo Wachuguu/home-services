@@ -32,20 +32,23 @@ class DevelopmentSeedTest {
     @ServiceConnection
     static PostgreSQLContainer postgres = TestDatabase.create();
 
+    /** An admin also needs an authenticator app, so the password gives "code needed". */
+    static final String ADMIN = "0700000000";
+
     @Autowired MockMvc mvc;
 
     @Test
     void everyLoginInTheReadmeWorks() throws Exception {
         String readme = Files.readString(Path.of("../README.md"));
-        List<String> emails = Pattern.compile("[a-z0-9]+@test\\.com").matcher(readme).results()
+        List<String> phones = Pattern.compile("07\\d{8}").matcher(readme).results()
                 .map(match -> match.group()).distinct().toList();
-        assertThat(emails).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(phones).hasSizeGreaterThanOrEqualTo(4);
 
-        for (String email : emails) {
-            int status = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"%s\",\"password\":\"password123\"}".formatted(email)))
+        for (String phone : phones) {
+            int status = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"phoneNumber\":\"%s\",\"password\":\"password123\"}".formatted(phone)))
                     .andReturn().getResponse().getStatus();
-            assertThat(status).as("login of %s", email).isEqualTo(200);
+            assertThat(status).as("login of %s", phone).isEqualTo(phone.equals(ADMIN) ? 202 : 200);
         }
     }
 }

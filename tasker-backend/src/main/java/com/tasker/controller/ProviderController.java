@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/providers")
+@RequestMapping("/api/v1/providers")
 public class ProviderController {
 
     private final LocationService locationService;

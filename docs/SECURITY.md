@@ -59,7 +59,7 @@ Status: rules given by the owner on 24 December 2026. This file is the reference
 An SMS code is asked when a login with the **right** password comes from a device this account has not used before, **and** at least one of these is true:
 
 - there were 5 or more wrong tries on the account in the last hour
-- the same device or network failed on 3 or more other accounts in the last hour
+- the same device failed on 3 or more other accounts in the last hour, or the same network on 20 or more. Phone companies put many customers behind one network address, so that limit is higher
 - the account reset its password in the last 24 hours
 
 A normal login on a new phone needs only the password. These numbers are proposed and can be changed by an admin.

@@ -21,12 +21,13 @@ public class SecretsCheck implements InitializingBean {
     static final String SANDBOX = "https://sandbox.safaricom.co.ke";
 
     private static final List<String> REQUIRED = List.of(
-            "app.jwt.secret", "mpesa.consumer-key", "mpesa.consumer-secret", "mpesa.passkey",
+            "app.jwt.secret", "app.data-key", "sms.username", "sms.api-key", "mpesa.consumer-key", "mpesa.consumer-secret", "mpesa.passkey",
             "mpesa.shortcode", "mpesa.callback-base-url", "spring.datasource.password");
 
     /** Every secret-like value that is or was written in this repository. */
     private static final Set<String> PUBLIC_VALUES = Set.of(
             "defaultDevSecretKeyThatIsAtLeast256BitsLong12345", "development-only-not-a-secret-0123456789",
+            "development-only-not-a-data-key-0123456789",
             "sandbox_key", "sandbox_secret", "sandbox_passkey", "https://your-domain.com", "postgres");
 
     private final Environment environment;
@@ -41,9 +42,10 @@ public class SecretsCheck implements InitializingBean {
         if (!SANDBOX.equals(environment.getProperty("mpesa.base-url"))) {
             problems.add("mpesa.base-url must be the M-Pesa sandbox");
         }
-        String jwtSecret = environment.getProperty("app.jwt.secret", "");
-        if (jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            problems.add("app.jwt.secret needs at least 32 characters");
+        for (String name : List.of("app.jwt.secret", "app.data-key")) {
+            if (environment.getProperty(name, "").getBytes(StandardCharsets.UTF_8).length < 32) {
+                problems.add(name + " needs at least 32 characters");
+            }
         }
         if (!environment.acceptsProfiles(Profiles.of("dev"))) {
             if (environment.getProperty("app.web.allowed-origins", "").contains("*")) {

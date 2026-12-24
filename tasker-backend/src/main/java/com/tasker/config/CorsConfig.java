@@ -22,7 +22,8 @@ public class CorsConfig {
         // A pattern is only used in development, where the browser picks any free port on this computer.
         rules.setAllowedOriginPatterns(origins);
         rules.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
-        rules.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        rules.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Client"));
+        rules.setAllowCredentials(true); // the login cookie, only for the addresses above
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", rules);
         return source;

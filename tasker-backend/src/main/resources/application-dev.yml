@@ -8,6 +8,7 @@ spring:
     locations: classpath:db/migration,classpath:db/dev
 
 app:
+  data-key: ${DATA_KEY:development-only-not-a-data-key-0123456789}
   jwt:
     secret: ${JWT_SECRET:development-only-not-a-secret-0123456789}
   web:

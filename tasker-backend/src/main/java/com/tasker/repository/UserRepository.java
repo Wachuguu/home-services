@@ -13,15 +13,12 @@ import java.util.UUID;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
-    Optional<User> findByEmail(String email);
     Optional<User> findByPhoneNumber(String phoneNumber);
-    boolean existsByEmail(String email);
     boolean existsByPhoneNumber(String phoneNumber);
 
     @Query(value = "SELECT " +
             "u.id AS provider_id, " +
             "u.full_name AS full_name, " +
-            "u.phone_number AS phone_number, " +
             "u.rating AS rating, " +
             "u.total_reviews AS total_reviews, " +
             "u.profile_image_url AS profile_image_url, " +
@@ -33,7 +30,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "JOIN provider_skills ps ON u.id = ps.provider_id " +
             "JOIN services s ON s.id = ps.category_id AND s.visible " +
             "WHERE u.role = 'PROVIDER' " +
-            "AND u.is_available = true " +
+            "AND u.is_available = true AND u.status = 'ACTIVE' AND u.phone_verified_at IS NOT NULL " +
             "AND ps.category_id = :categoryId " +
             "AND u.location IS NOT NULL " +
             "AND ST_DWithin(u.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, :radiusMeters) " +

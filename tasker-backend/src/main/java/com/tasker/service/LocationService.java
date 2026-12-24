@@ -51,7 +51,6 @@ public class LocationService {
             responses.add(new ProviderMatchResponse(
                     p.getProviderId(),
                     p.getFullName(),
-                    p.getPhoneNumber(),
                     distanceKm,
                     p.getRating(),
                     p.getTotalReviews(),

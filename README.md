@@ -50,11 +50,11 @@ flutter run -d web-server --web-port 3000     # or: open http://localhost:3000 i
 On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/`.
 
 ### 4. Test Accounts
-The database is pre-seeded with users centered around Ongata Rongai. All passwords are `password123`.
-* **Client**: `client1@test.com`
-* **Provider (House cleaning, and Plumbing while it is hidden)**: `dan@test.com`
-* **Provider (House cleaning and Cleaning help)**: `eve@test.com`
-* **Admin**: `admin@test.com` (there are no admin screens yet)
+The database is pre-seeded with users centered around Ongata Rongai. Log in with the phone number. All passwords are `password123`. SMS codes appear in the server's window.
+* **Client**: `0711111111`
+* **Provider (House cleaning, and Plumbing while it is hidden)**: `0744444444`
+* **Provider (House cleaning and Cleaning help)**: `0755555555`
+* **Admin**: `0700000000` (needs an authenticator app, and there are no admin screens yet)
 
 ---
 

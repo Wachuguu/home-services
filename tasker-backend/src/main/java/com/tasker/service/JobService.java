@@ -4,6 +4,9 @@ import com.tasker.job.JobAccess;
 import com.tasker.job.JobAction;
 import com.tasker.security.UserPrincipal;
 import com.tasker.model.UserRole;
+import com.tasker.model.UserStatus;
+import com.tasker.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import java.time.Clock;
 import com.tasker.dto.request.CreateJobRequest;
 import com.tasker.dto.response.JobResponse;
@@ -58,6 +61,10 @@ public class JobService {
     public JobResponse createJob(UUID clientId, CreateJobRequest request) {
         User client = userRepository.findById(clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", clientId));
+        if (client.getPhoneVerifiedAt() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "PHONE_NOT_VERIFIED",
+                    "Confirm your phone number first. We send you a code by SMS, only this once.");
+        }
         ServiceCategory category = serviceCategoryRepository.findByIdAndVisibleTrue(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("ServiceCategory", "id", request.categoryId()));
 
@@ -104,7 +111,8 @@ public class JobService {
         }
 
         User provider = userRepository.findById(providerId)
-                .filter(user -> user.getRole() == UserRole.PROVIDER)
+                .filter(user -> user.getRole() == UserRole.PROVIDER && user.getStatus() == UserStatus.ACTIVE
+                        && user.getPhoneVerifiedAt() != null)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", providerId));
 
         job.setProvider(provider);

@@ -4,6 +4,8 @@
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind the host's proxy, count tries by the visitor's address and not the proxy's.
+  forward-headers-strategy: native
 
 spring:
   datasource:
@@ -18,14 +20,24 @@ spring:
     locations: classpath:db/migration
 
 app:
+  # Same as tasker-frontend/lib/core/config/brand.dart, which is where the name is changed.
+  name: Zeidi
+  # Encrypts secrets and ID photos in the database. If it is lost, they cannot be read again.
+  data-key: ${DATA_KEY:}
   jwt:
     secret: ${JWT_SECRET:}
-    expiration-ms: 86400000
   web:
     # Only needed when the website has a different address from this server. Exact addresses, comma between them.
     allowed-origins: ${WEB_ALLOWED_ORIGINS:}
   search:
     default-radius-km: 10
+
+sms:
+  # Africa's Talking. This is their free test system, which sends no real SMS.
+  base-url: ${SMS_BASE_URL:https://api.sandbox.africastalking.com}
+  username: ${SMS_USERNAME:}
+  api-key: ${SMS_API_KEY:}
+  sender-id: ${SMS_SENDER_ID:}
 
 mpesa:
   consumer-key: ${MPESA_CONSUMER_KEY:}

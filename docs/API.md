@@ -42,8 +42,11 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 | Endpoint | Notes |
 |---|---|
-| `POST auth/register`, `verify-otp`, `resend-otp` | Register always answers 202, so nobody can test which numbers have accounts |
-| `POST auth/login`, `refresh`, `logout`, `password-reset` | Limited per phone number |
+| `POST auth/register` `{fullName, phoneNumber, password, role, deviceId}` | Logs in at once. A number that already has an account gets 409. Limited per network |
+| `POST auth/login` `{phoneNumber, password, deviceId}` | 200 with tokens, or 202 `{next, challengeId}` when a code is needed: `SMS_CODE`, `AUTHENTICATOR` or `SET_UP_AUTHENTICATOR` |
+| `POST auth/login/code` `{challengeId, code}` | The second step |
+| `POST auth/refresh`, `auth/logout` | Android sends `refreshToken`. The website sends `X-Client: web` and a cookie |
+| `POST auth/password-reset` `{phoneNumber}`, `auth/password-reset/confirm` `{phoneNumber, code, newPassword, deviceId}` | The first always answers 202 with the same text |
 | `GET services` | Visible services, sizes, questions, and the lowest and highest current price in the area. No provider details |
 | `GET health` | |
 | `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed |
@@ -54,6 +57,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 | Endpoint | Who |
 |---|---|
+| `POST me/phone/code`, `POST me/phone/verify` `{code}` | everyone, once |
 | `GET me`, `PATCH me`, `POST me/devices` | everyone |
 | `GET jobs` | own jobs |
 | `POST me/application`, `GET me/application`, `POST me/application/files` | provider |

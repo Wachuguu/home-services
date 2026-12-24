@@ -54,7 +54,7 @@ public class DarajaGateway implements PaymentGateway {
         body.put("PartyA", phoneNumber);
         body.put("PartyB", config.getShortcode());
         body.put("PhoneNumber", phoneNumber);
-        body.put("CallBackURL", config.getCallbackBaseUrl() + "/api/mpesa/stk-callback");
+        body.put("CallBackURL", config.getCallbackBaseUrl() + "/api/v1/mpesa/stk-callback");
         body.put("AccountReference", accountReference);
         body.put("TransactionDesc", "Payment for Job");
         return send("/mpesa/stkpush/v1/processrequest", body, "CheckoutRequestID");

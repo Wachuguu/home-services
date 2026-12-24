@@ -56,11 +56,4 @@ public class UserService {
         user.setFcmToken(fcmToken);
         userRepository.save(user);
     }
-
-    @Transactional
-    public UserResponse getProviderProfile(UUID providerId) {
-        User user = userRepository.findById(providerId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", providerId));
-        return UserResponse.fromEntity(user);
-    }
 }

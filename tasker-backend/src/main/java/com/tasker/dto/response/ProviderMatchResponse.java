@@ -6,7 +6,6 @@ import java.util.UUID;
 public record ProviderMatchResponse(
         UUID providerId,
         String fullName,
-        String phoneNumber,
         Double distanceKm,
         BigDecimal rating,
         Integer totalReviews,

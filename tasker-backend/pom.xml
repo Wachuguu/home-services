@@ -155,6 +155,7 @@
                     <excludes>
                         <exclude>application-dev.yml</exclude>
                         <exclude>db/dev/**</exclude>
+                        <exclude>com/tasker/dev/**</exclude>
                     </excludes>
                 </configuration>
             </plugin>

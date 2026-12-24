@@ -17,7 +17,7 @@ class ServicesTest extends IntegrationTest {
 
     @Test
     void onlyOpenServicesAreListed() throws Exception {
-        String body = mvc.perform(get("/api/categories")).andExpect(status().isOk())
+        String body = mvc.perform(get("/api/v1/services")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
         List<String> names = JsonPath.read(body, "$[*].name");
@@ -28,12 +28,10 @@ class ServicesTest extends IntegrationTest {
     void aHiddenServiceCannotBeOpenedOrBooked() throws Exception {
         Integer plumbing = db.queryForObject("SELECT id FROM services WHERE name = 'Plumbing'", Integer.class);
 
-        mvc.perform(get("/api/categories/" + plumbing)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/services/" + plumbing)).andExpect(status().isNotFound());
 
-        String login = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"amina@example.com","password":"long enough password","fullName":"Amina",
-                 "phoneNumber":"0711000001","role":"CLIENT"}""")).andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/jobs").header("Authorization", "Bearer " + JsonPath.read(login, "$.token"))
+        String client = people.verified("Amina", "0711000001", "CLIENT");
+        mvc.perform(post("/api/v1/jobs").header("Authorization", "Bearer " + client)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"categoryId":%d,"title":"Fix a tap","latitude":-1.39,"longitude":36.76}""".formatted(plumbing)))
                 .andExpect(status().isNotFound());

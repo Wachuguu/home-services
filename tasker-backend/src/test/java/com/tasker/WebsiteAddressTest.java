@@ -16,7 +16,7 @@ class WebsiteAddressTest extends IntegrationTest {
 
     @Test
     void ourWebsiteMayLogIn() throws Exception {
-        mvc.perform(options("/api/auth/login").header("Origin", "https://app.example.co.ke")
+        mvc.perform(options("/api/v1/auth/login").header("Origin", "https://app.example.co.ke")
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "authorization,content-type"))
                 .andExpect(status().isOk())
@@ -27,7 +27,7 @@ class WebsiteAddressTest extends IntegrationTest {
     @ValueSource(strings = {"https://evil.example", "http://app.example.co.ke",
             "https://app.example.co.ke.evil.example", "null"})
     void anyOtherWebsiteIsRefused(String origin) throws Exception {
-        mvc.perform(options("/api/auth/login").header("Origin", origin)
+        mvc.perform(options("/api/v1/auth/login").header("Origin", origin)
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));

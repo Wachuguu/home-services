@@ -31,9 +31,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return answer(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage());
     }
 
-    @ExceptionHandler(WrongLoginException.class)
-    ResponseEntity<Object> wrongLogin(WrongLoginException e) {
-        return answer(HttpStatus.UNAUTHORIZED, "WRONG_LOGIN", "That email and password do not match. Please try again.");
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<Object> refused(ApiException e) {
+        return ResponseEntity.status(e.status()).body(e.body());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -54,11 +54,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidJobStateException.class)
     ResponseEntity<Object> notPossibleNow(InvalidJobStateException e) {
         return answer(HttpStatus.CONFLICT, "NOT_POSSIBLE_NOW", e.getMessage());
-    }
-
-    @ExceptionHandler(DuplicateResourceException.class)
-    ResponseEntity<Object> alreadyExists(DuplicateResourceException e) {
-        return answer(HttpStatus.CONFLICT, "ALREADY_EXISTS", e.getMessage());
     }
 
     @ExceptionHandler(PaymentException.class)

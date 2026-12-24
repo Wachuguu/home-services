@@ -6,7 +6,6 @@ import java.util.UUID;
 public interface NearbyProviderProjection {
     UUID getProviderId();
     String getFullName();
-    String getPhoneNumber();
     Double getDistanceMeters();
     BigDecimal getRating();
     Integer getTotalReviews();

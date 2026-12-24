@@ -52,6 +52,19 @@ public class User {
 
     private String fcmToken;
 
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private UserStatus status = UserStatus.ACTIVE;
+
+    private Instant phoneVerifiedAt;
+    private Instant passwordResetAt;
+
+    // Admins only. Changed with SQL in AccountService.
+    @Column(insertable = false, updatable = false)
+    private String authenticatorSecret;
+    @Column(insertable = false, updatable = false)
+    private long authenticatorLastStep;
+
     @CreatedDate
     private Instant createdAt;
 
