@@ -206,7 +206,8 @@ public class Cases {
                 case REFUND -> noFee(opened);
                 default -> throw notPossible();
             };
-            case CASH_REQUEST, MANY_DECLINES, ODD_REQUEST -> {
+            case HELD_PAYOUT -> throw notPossible();
+            case CASH_REQUEST, MANY_DECLINES, ODD_REQUEST, NOT_FINISHED -> {
                 if (outcome != Outcome.NOTED) throw notPossible();
                 yield new Plan(0, () -> {});
             }

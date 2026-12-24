@@ -106,7 +106,38 @@ abstract class WorkTestBase extends VisitTestBase {
         return db.queryForObject("SELECT coalesce(sum(amount_kes), 0) FROM payouts WHERE job_id = ?", Integer.class, job);
     }
 
+    /** Amina opens the job in the app. */
+    void seen() throws Exception {
+        assertThat(people.get("jobs/" + job, amina).getStatus()).isEqualTo(200);
+    }
+
+    /** Mary has worked before, so she does not count as new. */
+    void knownProvider() {
+        confirmedJobs(3, 3, "CONFIRM", "CLIENT");
+    }
+
+    void confirmedJobs(int jobs, int clients, String step, String role) {
+        java.util.List<UUID> people = new java.util.ArrayList<>();
+        for (int i = 0; i < clients; i++) {
+            people.add(db.queryForObject("INSERT INTO users (full_name, phone_number, password_hash, role) VALUES ('Earlier client', ?, 'x', 'CLIENT') RETURNING id",
+                    UUID.class, "+25472200000" + i));
+        }
+        for (int i = 0; i < jobs; i++) {
+            db.update("INSERT INTO job_events (job_id, at, role, step, from_status, to_status) VALUES (?, now(), ?, ?, 'AWAITING_CONFIRMATION', 'COMPLETED')",
+                    testJob("COMPLETED", people.get(i % clients), maryId), role, step);
+        }
+    }
+
     // ---- quote jobs
+
+    /** Fee 500, labour 3,000, and the labour is paid. */
+    void quoteAfter(Duration time) throws Exception {
+        started(500, "QUOTE");
+        at(TEN.plus(time));
+        assertThat(quote(3000).getStatus()).isEqualTo(200);
+        assertThat(answer("approve", amina, null).getStatus()).isEqualTo(200);
+        payDue(2500);
+    }
 
     MockHttpServletResponse quote(int labour) throws Exception {
         return post("quote", mary, "{\"labour\":" + labour + ",\"note\":\"New tap and seal\"}");

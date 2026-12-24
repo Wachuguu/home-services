@@ -31,8 +31,10 @@ public class WorkController {
     private final Changes changes;
     private final ReturnVisits returns;
     private final Finishing finishing;
+    private final Confirming confirming;
 
-    WorkController(Changes changes, ReturnVisits returns, Finishing finishing) {
+    WorkController(Changes changes, ReturnVisits returns, Finishing finishing, Confirming confirming) {
+        this.confirming = confirming;
         this.changes = changes;
         this.returns = returns;
         this.finishing = finishing;
@@ -103,6 +105,11 @@ public class WorkController {
     @PostMapping("/jobs/{id}/finish")
     View finish(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestParam(required = false) MultipartFile file) throws IOException {
         return finishing.finish(id, person, bytes(file));
+    }
+
+    @PostMapping("/jobs/{id}/confirm")
+    View confirm(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person) {
+        return confirming.confirm(id, person);
     }
 
     @PostMapping("/jobs/{id}/more-work")

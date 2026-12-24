@@ -64,6 +64,10 @@ public class Job {
     private Instant finishedAt;
     /** Only the visit happened, so the provider can get the call-out fee at most. */
     private boolean visitOnly;
+    /** Without an answer from the client, the provider is paid at this time, unless something stops it. */
+    private Instant confirmBy;
+    /** After finishing: how often the client was asked to confirm. */
+    private int remindersSent;
 
     private Instant payBy;
     private Instant lastActivityAt;

@@ -55,8 +55,8 @@ public class Finishing {
     }
 
     /** More than this part of the paid time was not used, so an admin looks before the provider is paid without the client's answer. */
-    public static boolean mostlyUnused(int bookedMinutes, int unusedMinutes, int percent) {
-        return unusedMinutes * 100L > (long) bookedMinutes * percent;
+    public static boolean mostlyUnused(int booked, int unused, int percent) {
+        return unused * 100L > (long) booked * percent;
     }
 
     public View finish(UUID jobId, UserPrincipal person, byte[] photo) {
@@ -86,7 +86,8 @@ public class Finishing {
         Job job = opened.job();
         changes.close(job.getId(), "EXPIRED");
         returns.clear(job.getId());
-        job.setFinishedAt(clock.instant());
+        works.finished(job);
+        cases.dropNotFinished(job.getId());
         access.move(opened, JobStep.FINISH, JobStatus.AWAITING_CONFIRMATION);
         View view = views.view(opened);
         String name = firstName(job.getProvider());
@@ -109,6 +110,7 @@ public class Finishing {
             throw JobRules.notNow();
         }
         job.setFinishedAt(null);
+        job.setConfirmBy(null);
         access.move(opened, JobStep.MORE_WORK, JobStatus.IN_PROGRESS);
         messages.sms(job.getProvider(), firstName(job.getClient()) + " has more work for the time that is left. Open Zeidi to see until when. "
                 + "If it is not the same kind of work, you can report it there.");

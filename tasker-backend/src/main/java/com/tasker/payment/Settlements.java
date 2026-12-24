@@ -1,5 +1,6 @@
 package com.tasker.payment;
 
+import com.tasker.model.Job;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -49,6 +50,19 @@ public class Settlements {
         if (rest != 0) {
             throw new IllegalStateException("Job " + jobId + ": KES " + rest + " to refund was never paid");
         }
+    }
+
+    /** The end of a job: the refund, our commission and the provider's part always add up to what was held (docs/FLOWS.md, section 10). */
+    public Money.Split settle(Job job, int refundKes, String reason) {
+        Money.Split split = split(job, refundKes);
+        if (split.refund() > 0) refund(job.getId(), split.refund(), reason);
+        if (split.commission() > 0) ledger.commission(job.getId(), split.commission());
+        if (split.provider() > 0) toProvider(job.getId(), job.getProvider().getId(), split.provider(), reason);
+        return split;
+    }
+
+    public Money.Split split(Job job, int refundKes) {
+        return Money.split(job.getPricingType(), held(job.getId()), refundKes, job.getCommissionPercent(), job.getPriceKes());
     }
 
     public void toProvider(UUID jobId, UUID providerId, int amountKes, String reason) {

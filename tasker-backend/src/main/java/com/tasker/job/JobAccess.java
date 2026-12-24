@@ -36,8 +36,8 @@ public class JobAccess {
     /** A job, and this person's part in it. */
     public record Opened(Job job, Role role, UUID personId) {}
 
-    /** Everything else waits until M-Pesa's result is known (docs/FLOWS.md, "In flight"). */
-    private static final Set<JobStep> DURING_A_PAYMENT = EnumSet.of(JobStep.PAY, JobStep.REPORT_PROBLEM, JobStep.REVIEW);
+    /** After finishing nothing can be owed any more, so late money goes back and confirming need not wait. Everything else waits until M-Pesa's result is known (docs/FLOWS.md, "In flight"). */
+    private static final Set<JobStep> DURING_A_PAYMENT = EnumSet.of(JobStep.PAY, JobStep.CONFIRM, JobStep.REPORT_PROBLEM, JobStep.REVIEW);
 
     /** These wait for a payment on its way, but not for long. Money that comes later goes back. */
     private static final Set<JobStep> WAITS_A_MOMENT = EnumSet.of(JobStep.FINISH, JobStep.ANSWER_CHANGE, JobStep.DECLINE_QUOTE);

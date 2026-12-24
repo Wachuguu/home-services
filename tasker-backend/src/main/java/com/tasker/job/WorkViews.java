@@ -24,7 +24,16 @@ public class WorkViews {
      * @param labourKes quote jobs: the whole paid labour price, with extras. The call-out fee is part of it
      * @param visitOnly only the call-out fee is left
      */
-    public record Work(Instant startedAt, Instant paidUntil, Integer labourKes, Change change, ReturnVisit returnVisit, Finish finish, boolean visitOnly, Limits limits) {}
+    public record Work(Instant startedAt, Instant paidUntil, Integer labourKes, Change change, ReturnVisit returnVisit, Finish finish, boolean visitOnly, Limits limits,
+                       Payday payday) {}
+
+    /**
+     * While the finished work waits for the client's answer.
+     * @param confirmBy   without an answer, the provider is paid then, unless something stops it
+     * @param underReview it was stopped, and an admin decides
+     * @param newProvider for the provider only: why it is checked. The other reasons are only for admins
+     */
+    public record Payday(Instant confirmBy, boolean underReview, Instant decideBy, boolean newProvider) {}
 
     /**
      * What the provider can fill in now, so that the app can say it before sending. The server checks it again.
@@ -70,7 +79,22 @@ public class WorkViews {
         }
         Instant paidUntil = paidUntil(job, started);
         return new Work(started, paidUntil, job.getLabourKes(), change(job, role), returnVisit(job, role), finish(job, paidUntil), job.isVisitOnly(),
-                role == Role.PROVIDER && (job.getStatus() == JobStatus.INSPECTING || job.getStatus() == JobStatus.IN_PROGRESS) ? limits(job, started) : null);
+                role == Role.PROVIDER && (job.getStatus() == JobStatus.INSPECTING || job.getStatus() == JobStatus.IN_PROGRESS) ? limits(job, started) : null,
+                job.getStatus() == JobStatus.AWAITING_CONFIRMATION ? payday(job, role) : null);
+    }
+
+    private Payday payday(Job job, Role role) {
+        return db.sql("SELECT decide_by, coalesce(reasons, '') AS reasons FROM cases WHERE job_id = ? AND status = 'OPEN' AND kind IN ('HELD_PAYOUT', 'RETURN_FAILED') LIMIT 1").param(job.getId())
+                .query((row, n) -> new Payday(job.getConfirmBy(), true, instant(row.getTimestamp("decide_by")),
+                        role != Role.CLIENT && row.getString("reasons").contains("NEW_PROVIDER")))
+                .optional().orElse(new Payday(job.getConfirmBy(), false, null, false));
+    }
+
+    /** The work or the visit has ended, so the client's time to answer starts. */
+    public void finished(Job job) {
+        job.setFinishedAt(clock.instant());
+        job.setConfirmBy(clock.instant().plus(Duration.ofHours(settings.get("payout_after_hours"))));
+        job.setRemindersSent(0);
     }
 
     private Limits limits(Job job, Instant started) {

@@ -3,6 +3,7 @@ package com.tasker.visit;
 import com.tasker.job.JobAccess;
 import com.tasker.job.JobAccess.Opened;
 import com.tasker.job.JobStep;
+import com.tasker.job.WorkViews;
 import com.tasker.model.Job;
 import com.tasker.model.JobStatus;
 import com.tasker.payment.Charges;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 
 /** A quote job that ends with the visit only. Labour money goes back, and the provider can get the call-out fee, without commission (A-11). */
 @Component
@@ -22,14 +22,14 @@ public class CallOut {
     private final OpenVisits visits;
     private final Charges charges;
     private final Settlements settlements;
-    private final Clock clock;
+    private final WorkViews works;
 
-    CallOut(JobAccess access, OpenVisits visits, Charges charges, Settlements settlements, Clock clock) {
+    CallOut(JobAccess access, OpenVisits visits, Charges charges, Settlements settlements, WorkViews works) {
         this.access = access;
         this.visits = visits;
         this.charges = charges;
         this.settlements = settlements;
-        this.clock = clock;
+        this.works = works;
     }
 
     /** The provider gets the fee, and the job is over. */
@@ -43,7 +43,7 @@ public class CallOut {
     /** The fee stays held until the client confirms, the time passes, or an admin decides. */
     public void wait(Opened opened, JobStep step) {
         end(opened.job());
-        opened.job().setFinishedAt(clock.instant());
+        works.finished(opened.job());
         access.move(opened, step, JobStatus.AWAITING_CONFIRMATION);
     }
 

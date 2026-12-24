@@ -62,12 +62,13 @@ public class Bookings {
     private final Settings settings;
     private final UserRepository users;
     private final ServiceCategoryRepository services;
+    private final ClientEvidence evidence;
     private final JdbcClient db;
     private final Clock clock;
     private final GeometryFactory geometry = new GeometryFactory(new PrecisionModel(), 4326);
 
     Bookings(JobAccess access, JobViews views, JobMessages messages, Charges charges, Settlements settlements, OpenVisits visits, Catalogue catalogue, Settings settings, UserRepository users,
-             ServiceCategoryRepository services, JdbcClient db, Clock clock) {
+             ServiceCategoryRepository services, ClientEvidence evidence, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
         this.messages = messages;
@@ -78,6 +79,7 @@ public class Bookings {
         this.settings = settings;
         this.users = users;
         this.services = services;
+        this.evidence = evidence;
         this.db = db;
         this.clock = clock;
     }
@@ -183,9 +185,12 @@ public class Bookings {
 
     // ---- looking
 
-    @Transactional(readOnly = true)
     public View get(UUID jobId, UserPrincipal person) {
-        return views.view(access.view(jobId, person));
+        Opened opened = access.view(jobId, person);
+        if (opened.role() == JobRules.Role.CLIENT) {
+            evidence.clientOpened(jobId);
+        }
+        return views.view(opened);
     }
 
     /** My jobs, newest first: as the client, or as the provider who accepted. */

@@ -19,7 +19,9 @@ public class CaseQueue {
 
     public enum Kind { LATE_FEE, NOBODY_ARRIVED, CLIENT_ABSENT, NO_QUOTE, RETURN_FAILED,
         /** Only to look into. No money is decided. */
-        CASH_REQUEST, MANY_DECLINES, ODD_REQUEST }
+        CASH_REQUEST, MANY_DECLINES, ODD_REQUEST,
+        /** Finished, but something stopped the automatic payout. */
+        HELD_PAYOUT, NOT_FINISHED }
 
     private final Settings settings;
     private final JdbcClient db;
@@ -44,6 +46,29 @@ public class CaseQueue {
                 .param("note", note, java.sql.Types.VARCHAR).param("job", jobId).param("provider", providerId).param("kind", kind.name()).param("kes", amountKes, java.sql.Types.INTEGER)
                 .param("now", Timestamp.from(clock.instant())).param("ready", Timestamp.from(readyAt))
                 .param("by", Timestamp.from(readyAt.plus(Duration.ofHours(settings.get("admin_decision_hours"))))).update();
+    }
+
+    /** @param reasons why the automatic payout stopped, for the admin */
+    public void hold(UUID jobId, UUID providerId, String reasons) {
+        open(jobId, providerId, Kind.HELD_PAYOUT, null, clock.instant());
+        db.sql("UPDATE cases SET reasons = ? WHERE job_id = ? AND kind = 'HELD_PAYOUT' AND status = 'OPEN'").params(reasons, jobId).update();
+    }
+
+    public void dropNotFinished(UUID jobId) {
+        db.sql("UPDATE cases SET status = 'CLOSED', closed_at = ? WHERE job_id = ? AND status = 'OPEN' AND kind = 'NOT_FINISHED'")
+                .params(Timestamp.from(clock.instant()), jobId).update();
+    }
+
+    /** An admin already decides who gets the money. */
+    public boolean isAboutMoney(UUID jobId) {
+        return db.sql("SELECT count(*) FROM cases WHERE job_id = ? AND status = 'OPEN' AND kind IN ('HELD_PAYOUT', 'RETURN_FAILED')").param(jobId)
+                .query(Integer.class).single() > 0;
+    }
+
+    /** The money of this job is decided in another way. */
+    public void dropAboutMoney(UUID jobId) {
+        db.sql("UPDATE cases SET status = 'CLOSED', closed_at = ? WHERE job_id = ? AND status = 'OPEN' "
+                + "AND kind IN ('HELD_PAYOUT', 'NOT_FINISHED', 'NO_QUOTE', 'RETURN_FAILED')").params(Timestamp.from(clock.instant()), jobId).update();
     }
 
     /** The provider's report takes its place. */
