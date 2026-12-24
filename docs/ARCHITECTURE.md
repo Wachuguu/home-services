@@ -88,6 +88,9 @@ Migrations are in `src/main/resources/db/migration`, and Flyway runs them at the
 | V14 | "Client not available" |
 | V15 | The shopping list |
 | V16 | Labour quotes and changes during a job, the return visit, and finishing |
+| V17 | Confirming, the 48 hours, and how we know that the client was told |
+| V18 | Sending payouts, the payout number, freezing, and what the nightly check found |
+| V19 | Problems, what both sides tell, tries to reach the client, and decisions |
 
 Some rules live in the database itself, so two people tapping at the same moment cannot break them: one open request per job, one open question per job, one price per size, and records that cannot be edited.
 

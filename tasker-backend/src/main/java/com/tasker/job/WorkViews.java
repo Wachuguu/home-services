@@ -182,6 +182,7 @@ public class WorkViews {
             if (open || back != null && back.agreed()) steps.remove(JobStep.PROPOSE_RETURN);
             if (!askedForMore(job.getId())) steps.remove(JobStep.REPORT_REQUEST);
         }
+        if (job.getFrozenAt() != null) steps.remove(JobStep.CONFIRM);
         boolean setOff = visit != null && visit.setOffAt() != null;
         if (job.getStatus() == JobStatus.RETURN_DUE) {
             if (setOff) steps.remove(JobStep.SET_OFF);
@@ -204,8 +205,11 @@ public class WorkViews {
         return db.sql("SELECT count(*) FROM job_events WHERE job_id = ? AND step = 'MORE_WORK'").param(jobId).query(Integer.class).single() > 0;
     }
 
-    /** What the provider receives as the job stands now. Empty on a quote job until the labour is paid. */
-    static Integer youGet(Job job) {
+    /** What the provider receives as the job stands now, or received. Empty on a quote job until the labour is paid. */
+    Integer youGet(Job job) {
+        if (job.getStatus() == JobStatus.COMPLETED) {
+            return db.sql("SELECT amount_kes FROM payouts WHERE job_id = ?").param(job.getId()).query(Integer.class).optional().orElse(0);
+        }
         if (job.isVisitOnly()) return job.getPriceKes();
         if (job.getPricingType() != PricingType.QUOTE) return afterCommission(job.getPriceKes(), job.getCommissionPercent());
         return job.getLabourKes() == null ? null : afterCommission(job.getLabourKes(), job.getLabourKes() <= job.getPriceKes() ? 0 : job.getCommissionPercent());

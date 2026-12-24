@@ -38,7 +38,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
-This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J26 and J32 to J34 except `book-again` and `events`. For money: paying for a booking, refunds, contact details, and the admin's payment, refund, case and approval actions. Confirming a finished job, problems and payouts come in Group 7. A late cancellation fee is written down for the provider now, and sent when payouts exist.
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J34 except `book-again`, `events` and `review`. For money: payments, refunds, payouts, earnings, the nightly check, and everything an admin decides. The app has no screens yet for confirming, problems and the admin's decisions: they are drawn, and wait for approval. The switch "SMS problems", evidence from an SMS link, and flags come in Group 8.
 
 ### Public
 
@@ -65,7 +65,8 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `GET jobs` | own jobs |
 | `GET me/application`, `POST me/application` `{services, referees}`, `POST me/application/files` (`kind` = ID_FRONT, ID_BACK or SELFIE, and `file`) | provider |
 | `GET me/prices`, `PUT me/prices` | provider |
-| `PUT me/availability`, `PUT me/payout-number` | provider |
+| `PUT me/availability` | provider |
+| `PUT me/payout-number` `{phoneNumber, password, code}` | provider. Without `code`: 202, and an SMS code is sent. With it: 200, and payouts wait 72 hours |
 | `GET me/requests`, `GET me/earnings` | provider |
 | `GET me/cases`, `POST me/cases/{id}/reply` | the person named in the case |
 
@@ -111,6 +112,7 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs/{id}/report-request` | job's provider | unreasonable request, admin case |
 | `POST jobs/{id}/confirm` | client | J27 |
 | `POST jobs/{id}/problem` `{reason}` | client | J30 |
+| `POST jobs/{id}/evidence` as a form: `text` or `file` | client, job's provider | While `problem.evidenceUntil` has not passed. Up to 5 photos each. Each side sees only its own |
 | `POST jobs/{id}/review` | client, completed | |
 | `POST jobs/{id}/photos` (`file`), `DELETE jobs/{id}/photos/{photoId}` | client, while REQUESTED | Up to 5. Location data is removed. Later groups add photos of the visit |
 | `GET jobs/{id}/photos/{photoId}` | client, asked or chosen provider, admin. Not the provider after a cancellation | The IDs are in `photos` of the job |
@@ -121,10 +123,11 @@ Admin login needs a second factor. Every action needs a reason and is recorded.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET admin/cases`, `admin/cases/{id}` | The queue |
-| `POST admin/cases/{id}/contact-attempts` | Record a try to reach the client |
-| `POST admin/cases/{id}/ask-evidence` | Starts the 24 hours |
-| `POST admin/cases/{id}/decide` `{outcome, refundKes, newTime, reason}`. `newTime` only for rebooking | J12, J13, J17, J24, J29, J31 |
+| `GET admin/queue` | Everything that waits for an admin, earliest deadline first: cases, approvals, unclear payments, refunds and payouts that did not arrive, differences, applications, and open jobs of suspended providers |
+| `GET admin/cases`, `admin/cases/{id}` | Open cases, and everything about one |
+| `POST admin/cases/{id}/contact-attempts` `{reached, note}` | Record a try to reach the client. Two are needed before a held payout is paid, or one that reached the client |
+| `POST admin/cases/{id}/ask-evidence` | For a held payout: both sides get 24 hours. Needed before any refund |
+| `POST admin/cases/{id}/decide` `{outcome, refundKes, newTime, reason}`. `newTime` only for rebooking. For a held payout or a problem `outcome` is `SETTLE`, with the refund from 0 to all of it | J12, J13, J17, J24, J29, J31 |
 | `GET admin/approvals`, `POST admin/approvals/{id}/approve`, `refuse` `{reason}` | Second admin, never the same person. Without an answer it happens after 24 hours |
 | `POST admin/jobs/{id}/arrive`, `finish`, `problem`, `cancel` | J9, J22, J25, J30, J32, J33 |
 | `POST admin/jobs/{id}/code/unlock` | Makes a new code |
@@ -213,7 +216,7 @@ Every change locks the job first, then its money rows. A second action sees the 
 
 - STK Query gives no receipt number, so the app may show "Receipt pending".
 - Payouts use B2C with our own ID, saved before sending. Full refunds use Reversal when we have a receipt, otherwise B2C. Part refunds use B2C.
-- The nightly check compares our records with M-Pesa.
+- The nightly check (02:00) compares our records with each other, and asks M-Pesa once more about every payment, refund and payout of the last two days. What it cannot explain is listed in `GET admin/differences` until an admin closes it with a reason. Nothing is corrected by itself.
 
 *These points come from a copy of Safaricom's documents. Check them in the official portal at the start of Construction.*
 

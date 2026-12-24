@@ -57,7 +57,11 @@ public class Confirming {
         if (opened.role() == Role.CLIENT && opened.job().getStatus() == JobStatus.COMPLETED) {
             return views.view(opened); // the same tap again
         }
-        pay(access.check(opened, JobStep.CONFIRM), JobStep.CONFIRM, firstName(opened.job().getClient()) + " confirmed the ");
+        access.check(opened, JobStep.CONFIRM);
+        if (opened.job().getFrozenAt() != null) {
+            throw JobAccess.frozen();
+        }
+        pay(opened, JobStep.CONFIRM, firstName(opened.job().getClient()) + " confirmed the ");
         return views.view(opened);
     }
 
@@ -73,7 +77,7 @@ public class Confirming {
     void timeIsUp(UUID jobId) {
         Opened opened = access.lockForSystem(jobId);
         Job job = opened.job();
-        if (job.getStatus() != JobStatus.AWAITING_CONFIRMATION || clock.instant().isBefore(job.getConfirmBy()) || cases.isAboutMoney(jobId)) {
+        if (job.getStatus() != JobStatus.AWAITING_CONFIRMATION || job.getFrozenAt() != null || clock.instant().isBefore(job.getConfirmBy()) || cases.isAboutMoney(jobId)) {
             return; // it changed a moment ago, or an admin already has it
         }
         Set<Reason> reasons = stops.of(job);

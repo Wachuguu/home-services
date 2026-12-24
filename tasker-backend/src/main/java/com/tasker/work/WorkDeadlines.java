@@ -46,7 +46,7 @@ public class WorkDeadlines {
         Timestamp now = Timestamp.from(clock.instant());
         each("SELECT job_id FROM changes WHERE status IN ('OPEN', 'APPROVED') AND answer_by <= ?", now, changes::timeIsUp);
         each("SELECT r.job_id FROM return_visits r JOIN jobs j ON j.id = r.job_id WHERE j.status = 'RETURN_DUE' AND r.latest_at <= ?", now, returns::timeIsUp);
-        each("SELECT id FROM jobs j WHERE status = 'AWAITING_CONFIRMATION' AND confirm_by <= ? AND NOT EXISTS (SELECT 1 FROM cases WHERE job_id = j.id AND status = 'OPEN' "
+        each("SELECT id FROM jobs j WHERE status = 'AWAITING_CONFIRMATION' AND frozen_at IS NULL AND confirm_by <= ? AND NOT EXISTS (SELECT 1 FROM cases WHERE job_id = j.id AND status = 'OPEN' "
                 + "AND kind IN ('HELD_PAYOUT', 'RETURN_FAILED'))", now, confirming::timeIsUp);
         each("SELECT id FROM jobs WHERE status = 'AWAITING_CONFIRMATION' AND reminders_sent < 2 AND finished_at <= ?",
                 Timestamp.from(clock.instant().minus(Duration.ofHours(settings.get("confirm_reminder_hours")))), confirming::remind);

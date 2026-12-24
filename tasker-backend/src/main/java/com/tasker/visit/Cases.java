@@ -41,15 +41,17 @@ public class Cases {
 
     public enum Outcome { AWARD, REFUND, REBOOK, CANCEL,
         /** Looked into. No money moves. */
-        NOTED }
+        NOTED,
+        /** For a held payout or a problem: the admin enters the refund, and the server works out the rest. Saved as one of the three below. */
+        SETTLE, PAY, SPLIT }
 
     public record CaseView(UUID id, UUID jobId, Kind kind, String service, String client, String provider, Integer amountKes, Instant startsAt,
                            Instant openedAt, Instant readyAt, Instant decideBy, List<LocationCheck> locationChecks,
                            Instant callTappedAt, String clientsAnswer, String note) {}
     public record LocationCheck(String moment, String result, Integer distanceM, Instant at) {}
-    public record ApprovalView(UUID id, UUID jobId, UUID caseId, String outcome, int largestKes, String reason, UUID askedBy, Instant askedAt, Instant runsAt) {}
+    public record ApprovalView(UUID id, UUID jobId, UUID caseId, String outcome, Integer refundKes, int largestKes, String reason, UUID askedBy, Instant askedAt, Instant runsAt) {}
 
-    private record Case(UUID id, UUID jobId, UUID providerId, Kind kind, Integer amountKes, String status, Instant readyAt) {}
+    private record Case(UUID id, UUID jobId, UUID providerId, Kind kind, Integer amountKes, String status, Instant readyAt, Instant evidenceUntil) {}
     /** A decision that is possible now: the largest amount that moves, and how to do it. */
     private record Plan(int largest, Runnable run) {}
 
@@ -59,6 +61,7 @@ public class Cases {
     private final JobAccess access;
     private final Bookings bookings;
     private final Cancellations cancellations;
+    private final CaseQueue queue;
     private final OpenVisits visits;
     private final Settlements settlements;
     private final CallOut callOut;
@@ -68,11 +71,12 @@ public class Cases {
     private final JdbcClient db;
     private final Clock clock;
 
-    Cases(JobAccess access, Bookings bookings, Cancellations cancellations, OpenVisits visits, Settlements settlements, CallOut callOut, JobMessages messages, AdminActions actions,
+    Cases(JobAccess access, Bookings bookings, Cancellations cancellations, CaseQueue queue, OpenVisits visits, Settlements settlements, CallOut callOut, JobMessages messages, AdminActions actions,
           Settings settings, JdbcClient db, Clock clock) {
         this.access = access;
         this.bookings = bookings;
         this.cancellations = cancellations;
+        this.queue = queue;
         this.visits = visits;
         this.settlements = settlements;
         this.callOut = callOut;
@@ -103,35 +107,35 @@ public class Cases {
 
     @Transactional(readOnly = true)
     public List<ApprovalView> waitingApprovals() {
-        return db.sql("SELECT id, job_id, case_id, outcome, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE status = 'WAITING' ORDER BY runs_at")
+        return db.sql("SELECT id, job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE status = 'WAITING' ORDER BY runs_at")
                 .query(ApprovalView.class).list();
     }
 
     // ---- deciding
 
     /** @return false when a second admin must agree first */
-    public boolean decide(UUID caseId, UserPrincipal admin, Outcome outcome, Instant newTime, String reason) {
-        if (outcome == Outcome.CANCEL) {
+    public boolean decide(UUID caseId, UserPrincipal admin, Outcome outcome, Integer refundKes, Instant newTime, String reason) {
+        if (outcome == Outcome.CANCEL || outcome == Outcome.PAY || outcome == Outcome.SPLIT) {
             throw notPossible();
         }
-        return start(find(caseId).jobId(), caseId, admin.getId(), outcome, newTime, reason);
+        return start(find(caseId).jobId(), caseId, admin.getId(), outcome, refundKes, newTime, reason);
     }
 
     public boolean cancelJob(UUID jobId, UserPrincipal admin, String reason) {
-        return start(jobId, null, admin.getId(), Outcome.CANCEL, null, reason);
+        return start(jobId, null, admin.getId(), Outcome.CANCEL, null, null, reason);
     }
 
-    private boolean start(UUID jobId, UUID caseId, UUID adminId, Outcome outcome, Instant newTime, String reason) {
-        Plan plan = plan(jobId, caseId, adminId, outcome, newTime);
+    private boolean start(UUID jobId, UUID caseId, UUID adminId, Outcome outcome, Integer refundKes, Instant newTime, String reason) {
+        Plan plan = plan(jobId, caseId, adminId, outcome, refundKes, newTime, reason);
         actions.record(adminId, caseId == null ? "JOB_CANCELLED" : "CASE_" + outcome, jobId, reason);
         if (plan.largest() <= settings.get("second_admin_kes")) {
             plan.run().run();
             return true;
         }
         Instant runsAt = clock.instant().plus(WITHOUT_SECOND_ADMIN);
-        int added = db.sql("INSERT INTO approvals (job_id, case_id, outcome, largest_kes, reason, asked_by, asked_at, runs_at, status) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'WAITING') ON CONFLICT DO NOTHING")
-                .params(jobId, caseId, outcome.name(), plan.largest(), reason, adminId, Timestamp.from(clock.instant()), Timestamp.from(runsAt)).update();
+        int added = db.sql("INSERT INTO approvals (job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at, status) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING') ON CONFLICT DO NOTHING")
+                .params(jobId, caseId, outcome.name(), refundKes, plan.largest(), reason, adminId, Timestamp.from(clock.instant()), Timestamp.from(runsAt)).update();
         if (added == 0) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_WAITING", "A decision about this job already waits for a second admin.");
         }
@@ -148,7 +152,7 @@ public class Cases {
         if (approval.askedBy().equals(admin.getId())) {
             throw new AccessDeniedException("The second admin must be someone else");
         }
-        plan(approval.jobId(), approval.caseId(), approval.askedBy(), Outcome.valueOf(approval.outcome()), null).run().run();
+        plan(approval.jobId(), approval.caseId(), approval.askedBy(), Outcome.valueOf(approval.outcome()), approval.refundKes(), null, approval.reason()).run().run();
         answer(approvalId, "DONE", admin.getId());
         actions.record(admin.getId(), "APPROVED", approval.jobId(), reason);
     }
@@ -162,7 +166,7 @@ public class Cases {
 
     void runWithoutSecondAdmin(UUID approvalId) {
         ApprovalView approval = lockWaiting(approvalId);
-        plan(approval.jobId(), approval.caseId(), approval.askedBy(), Outcome.valueOf(approval.outcome()), null).run().run();
+        plan(approval.jobId(), approval.caseId(), approval.askedBy(), Outcome.valueOf(approval.outcome()), approval.refundKes(), null, approval.reason()).run().run();
         answer(approvalId, "DONE", null);
     }
 
@@ -172,9 +176,12 @@ public class Cases {
     }
 
     /** Looks at the job as it is now, under its lock. Refuses what is not possible. */
-    private Plan plan(UUID jobId, UUID caseId, UUID adminId, Outcome outcome, Instant newTime) {
+    private Plan plan(UUID jobId, UUID caseId, UUID adminId, Outcome outcome, Integer refundKes, Instant newTime, String reason) {
         Opened opened = access.lockForAdmin(jobId, adminId);
         Job job = opened.job();
+        if (job.getFrozenAt() != null && outcome != Outcome.NOTED) {
+            throw JobAccess.frozen();
+        }
         if (caseId == null) {
             access.check(opened, JobStep.CANCEL);
             return Cancellations.isPaid(job) ? cancelAll(opened) : new Plan(0, () -> bookings.endUnpaid(opened));
@@ -191,7 +198,7 @@ public class Cases {
                 case AWARD -> award(opened);
                 case REFUND -> cancelAll(opened);
                 case REBOOK -> rebook(opened, newTime);
-                case CANCEL, NOTED -> throw notPossible();
+                default -> throw notPossible();
             };
             case LATE_FEE -> {
                 if (outcome != Outcome.AWARD && outcome != Outcome.REFUND) throw notPossible();
@@ -206,17 +213,81 @@ public class Cases {
                 case REFUND -> noFee(opened);
                 default -> throw notPossible();
             };
-            case HELD_PAYOUT -> throw notPossible();
+            case HELD_PAYOUT, DISPUTE -> {
+                if (outcome != Outcome.SETTLE) throw notPossible();
+                yield settle(opened, found, refundKes, reason);
+            }
             case CASH_REQUEST, MANY_DECLINES, ODD_REQUEST, NOT_FINISHED -> {
                 if (outcome != Outcome.NOTED) throw notPossible();
                 yield new Plan(0, () -> {});
             }
         };
         return new Plan(plan.largest(), () -> {
-            db.sql("UPDATE cases SET status = 'CLOSED', outcome = ?, closed_at = ? WHERE id = ?")
-                    .params(outcome.name(), Timestamp.from(clock.instant()), caseId).update();
             plan.run().run();
+            Outcome end = outcome != Outcome.SETTLE ? outcome : refundKes == 0 ? Outcome.PAY : job.getStatus() == JobStatus.CANCELLED ? Outcome.REFUND : Outcome.SPLIT;
+            db.sql("UPDATE cases SET status = 'CLOSED', outcome = ?, refund_kes = ?, decision = ?, closed_at = ? WHERE id = ?")
+                    .params(end.name(), refundKes, reason, Timestamp.from(clock.instant()), caseId).update();
         });
+    }
+
+    /** Pay, refund or split. The commission and the provider's part follow from the refund. */
+    private Plan settle(Opened opened, Case found, Integer refundKes, String reason) {
+        Job job = opened.job();
+        int held = settlements.held(job.getId());
+        if (refundKes == null || refundKes < 0 || refundKes > held) {
+            throw ApiException.invalid("refundKes", "Write an amount from 0 to " + thousands(held) + ".");
+        }
+        if (found.evidenceUntil() == null) { // a held payout, and nothing looked suspicious so far
+            if (refundKes > 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "ASK_FIRST", "Before money goes back, ask both sides what happened. They have " + settings.get("evidence_hours") + " hours.");
+            }
+            int needed = settings.get("contact_attempts");
+            boolean enough = db.sql("SELECT count(*) >= ? OR coalesce(bool_or(reached), false) FROM contact_attempts WHERE case_id = ?").params(needed, found.id())
+                    .query(Boolean.class).single();
+            if (!enough) {
+                throw new ApiException(HttpStatus.CONFLICT, "CONTACT_FIRST", "Try to reach the client first, and write it down. " + needed + " tries are enough.");
+            }
+        }
+        Money.Split split = settlements.split(job, refundKes);
+        return new Plan(Math.max(split.refund(), split.provider()), () -> {
+            settlements.settle(job, refundKes, "DECISION");
+            access.move(opened, JobStep.DECIDE, split.provider() > 0 ? JobStatus.COMPLETED : JobStatus.CANCELLED);
+            String about = "Our team decided about the " + job.getService().getName() + " job: ";
+            messages.sms(job.getClient(), about + (split.refund() > 0 ? "KES " + thousands(split.refund()) + " goes back to the phone that paid. " : "there is no refund. ") + "Reason: " + reason);
+            messages.sms(job.getProvider(), about + (split.provider() > 0 ? "you get KES " + thousands(split.provider()) + ". " : "the client gets all the money back. ") + "Reason: " + reason);
+        });
+    }
+
+    // ---- before deciding
+
+    /** "The client could not be reached" needs some tries that can be looked up later. */
+    public void contacted(UUID caseId, UserPrincipal admin, boolean reached, String note) {
+        Case found = lockOpen(caseId, admin);
+        db.sql("INSERT INTO contact_attempts (case_id, admin_id, reached, note, at) VALUES (?, ?, ?, ?, ?)")
+                .params(caseId, admin.getId(), reached, note.strip(), Timestamp.from(clock.instant())).update();
+        actions.record(admin.getId(), reached ? "CLIENT_REACHED" : "CLIENT_NOT_REACHED", found.jobId(), note);
+    }
+
+    /** A held payout looks suspicious: both sides get time to answer, and then the admin has longer to decide. */
+    public void askEvidence(UUID caseId, UserPrincipal admin) {
+        Case found = lockOpen(caseId, admin);
+        if (found.kind() != Kind.HELD_PAYOUT || found.evidenceUntil() != null) {
+            throw notPossible();
+        }
+        int hours = queue.askBoth(caseId);
+        Job job = access.lockForAdmin(found.jobId(), admin.getId()).job();
+        String text = "Our team checks the " + job.getService().getName() + " job before the payment. Open Zeidi within " + hours + " hours to tell what happened and add photos.";
+        messages.sms(job.getClient(), text);
+        messages.sms(job.getProvider(), text);
+        actions.record(admin.getId(), "EVIDENCE_ASKED", found.jobId(), "Asked both sides");
+    }
+
+    /** With the job locked, like everything else that changes a case. */
+    private Case lockOpen(UUID caseId, UserPrincipal admin) {
+        access.lockForAdmin(find(caseId).jobId(), admin.getId());
+        Case found = find(caseId);
+        if (!found.status().equals("OPEN")) throw notPossible();
+        return found;
     }
 
     private Plan cancelAll(Opened opened) {
@@ -289,7 +360,7 @@ public class Cases {
     // ---- helpers
 
     private Case find(UUID id) {
-        return db.sql("SELECT id, job_id, provider_id, kind, amount_kes, status, ready_at FROM cases WHERE id = ?").param(id).query(Case.class).optional()
+        return db.sql("SELECT id, job_id, provider_id, kind, amount_kes, status, ready_at, evidence_until FROM cases WHERE id = ?").param(id).query(Case.class).optional()
                 .orElseThrow(() -> new ResourceNotFoundException("Case", "id", id));
     }
 
@@ -297,7 +368,7 @@ public class Cases {
         String status = db.sql("SELECT status FROM approvals WHERE id = ? FOR UPDATE").param(id).query(String.class).optional()
                 .orElseThrow(() -> new ResourceNotFoundException("Approval", "id", id));
         if (!status.equals("WAITING")) throw notPossible();
-        return db.sql("SELECT id, job_id, case_id, outcome, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE id = ?").param(id)
+        return db.sql("SELECT id, job_id, case_id, outcome, refund_kes, largest_kes, reason, asked_by, asked_at, runs_at FROM approvals WHERE id = ?").param(id)
                 .query(ApprovalView.class).single();
     }
 

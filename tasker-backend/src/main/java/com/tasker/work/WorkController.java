@@ -32,8 +32,10 @@ public class WorkController {
     private final ReturnVisits returns;
     private final Finishing finishing;
     private final Confirming confirming;
+    private final Problems problems;
 
-    WorkController(Changes changes, ReturnVisits returns, Finishing finishing, Confirming confirming) {
+    WorkController(Changes changes, ReturnVisits returns, Finishing finishing, Confirming confirming, Problems problems) {
+        this.problems = problems;
         this.confirming = confirming;
         this.changes = changes;
         this.returns = returns;
@@ -110,6 +112,39 @@ public class WorkController {
     @PostMapping("/jobs/{id}/confirm")
     View confirm(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person) {
         return confirming.confirm(id, person);
+    }
+
+    @PostMapping("/jobs/{id}/problem")
+    View problem(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid ReasonBody body) {
+        return problems.report(id, person, body.reason());
+    }
+
+    /** A form, because a photo can come with it. */
+    @PostMapping("/jobs/{id}/evidence")
+    View evidence(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestParam(required = false) String text,
+                  @RequestParam(required = false) MultipartFile file) throws IOException {
+        if (text != null && text.length() > 500) {
+            throw com.tasker.exception.ApiException.invalid("text", "Use at most 500 letters.");
+        }
+        return problems.tell(id, person, text, bytes(file));
+    }
+
+    @PostMapping("/admin/jobs/{id}/problem")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void problemByAdmin(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
+        problems.reportByAdmin(id, admin, body.reason());
+    }
+
+    @PostMapping("/admin/jobs/{id}/freeze")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void freeze(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
+        problems.freeze(id, admin, true, body.reason());
+    }
+
+    @PostMapping("/admin/jobs/{id}/unfreeze")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unfreeze(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
+        problems.freeze(id, admin, false, body.reason());
     }
 
     @PostMapping("/jobs/{id}/more-work")

@@ -258,7 +258,10 @@ class PayoutTest extends WorkTestBase {
         message("transfer", sent().token(), result(0, sent().id()));
         assertThat(differences()).isEmpty();
         message("transfer-check", mpesa.requests("QUESTION").getLast().token(), about("Completed"));
-        assertThat(differences()).isEmpty();
+        int questions = mpesa.requests("QUESTION").size();
+        wait(Duration.ofHours(5));
+        assertThat(mpesa.requests("QUESTION")).as("answered, so not asked again").hasSize(questions);
+        assertThat(db.queryForObject("SELECT count(*) FROM differences", Integer.class)).isZero();
     }
 
     @Test

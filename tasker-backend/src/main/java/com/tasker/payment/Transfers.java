@@ -190,7 +190,10 @@ abstract class Transfers {
 
     private void done(Attempt attempt, String receipt) {
         Status status = lock(attempt.transferId());
-        if (status == Status.DONE) return;
+        if (status == Status.DONE) { // also the answer to the nightly question
+            db.sql("UPDATE " + attempts + " SET next_question_at = NULL WHERE id = ?").param(attempt.id()).update();
+            return;
+        }
         if (!isLatest(attempt)) {
             log.error("{} {}: M-Pesa now says an earlier try went through. It may have been paid twice.", name, attempt.transferId());
             db.sql("UPDATE " + attempts + " SET problem = 'Went through after it was sent again' WHERE id = ?").param(attempt.id()).update();

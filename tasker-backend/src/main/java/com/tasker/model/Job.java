@@ -69,6 +69,8 @@ public class Job {
     /** After finishing: how often the client was asked to confirm. */
     private int remindersSent;
 
+    /** Set by an admin: no money of this job moves until it is empty again. */
+    private Instant frozenAt;
     private Instant payBy;
     private Instant lastActivityAt;
     private Instant createdAt;

@@ -85,7 +85,10 @@ public class JobPhotos {
 
     @Transactional(readOnly = true)
     public byte[] open(UUID jobId, UserPrincipal person, UUID photoId) {
-        if (!mayLook(access.view(jobId, person))) {
+        // What one side sent about a problem is only for our team, who hears both.
+        boolean notMine = person.getRole() != com.tasker.model.UserRole.ADMIN
+                && db.sql("SELECT count(*) FROM case_evidence WHERE photo_id = ? AND person_id <> ?").params(photoId, person.getId()).query(Integer.class).single() > 0;
+        if (!mayLook(access.view(jobId, person)) || notMine) {
             throw notFound(photoId);
         }
         return key.decrypt(db.sql("SELECT content FROM job_photos WHERE id = ? AND job_id = ?").params(photoId, jobId)

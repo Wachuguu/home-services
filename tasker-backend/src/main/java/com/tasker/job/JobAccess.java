@@ -158,6 +158,11 @@ public class JobAccess {
                 .params(jobId, Timestamp.from(since)).query(Integer.class).single() > 0;
     }
 
+    /** An admin stopped all money of this job (ADM-06). */
+    public static ApiException frozen() {
+        return new ApiException(HttpStatus.CONFLICT, "JOB_FROZEN", "Our team stopped the money of this job while they look at it. Try again later.");
+    }
+
     /** What the server itself does after a confirmed payment or an agreement. */
     public static Opened asSystem(Opened opened) {
         return new Opened(opened.job(), Role.SYSTEM, null);

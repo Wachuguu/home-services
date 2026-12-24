@@ -2,6 +2,7 @@ package com.tasker.visit;
 
 import com.tasker.catalogue.Settings;
 import com.tasker.exception.ApiException;
+import com.tasker.sms.SmsOutbox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,13 +22,15 @@ public class VisitDeadlines {
 
     private final Cancellations cancellations;
     private final Cases cases;
+    private final SmsOutbox sms;
     private final Settings settings;
     private final JdbcClient db;
     private final Clock clock;
 
-    VisitDeadlines(Cancellations cancellations, Cases cases, Settings settings, JdbcClient db, Clock clock) {
+    VisitDeadlines(Cancellations cancellations, Cases cases, SmsOutbox sms, Settings settings, JdbcClient db, Clock clock) {
         this.cancellations = cancellations;
         this.cases = cases;
+        this.sms = sms;
         this.settings = settings;
         this.db = db;
         this.clock = clock;
@@ -35,11 +38,12 @@ public class VisitDeadlines {
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 70_000)
     public void run() {
-        for (UUID job : db.sql("SELECT id FROM jobs WHERE status IN ('BOOKED', 'ON_THE_WAY') AND starts_at <= ?")
+        for (UUID job : db.sql("SELECT id FROM jobs WHERE status IN ('BOOKED', 'ON_THE_WAY') AND frozen_at IS NULL AND starts_at <= ?")
                 .param(Timestamp.from(clock.instant().minus(Duration.ofHours(settings.get("nobody_arrived_queue_hours"))))).query(UUID.class).list()) {
             safely("job " + job, () -> cancellations.nobodyArrived(job));
         }
-        for (UUID approval : db.sql("SELECT id FROM approvals WHERE status = 'WAITING' AND runs_at <= ?").param(Timestamp.from(clock.instant()))
+        safely("the warning", this::warnAdmins);
+        for (UUID approval : db.sql("SELECT a.id FROM approvals a JOIN jobs j ON j.id = a.job_id WHERE a.status = 'WAITING' AND j.frozen_at IS NULL AND a.runs_at <= ?").param(Timestamp.from(clock.instant()))
                 .query(UUID.class).list()) {
             safely("approval " + approval, () -> {
                 try {
@@ -48,6 +52,16 @@ public class VisitDeadlines {
                     cases.noLongerPossible(approval);
                 }
             });
+        }
+    }
+
+    /** One message for all of them. It names nobody, because an SMS can be read by others. */
+    private void warnAdmins() {
+        int due = db.sql("UPDATE cases SET warned_at = :now WHERE status = 'OPEN' AND warned_at IS NULL AND decide_by <= :soon")
+                .param("now", Timestamp.from(clock.instant())).param("soon", Timestamp.from(clock.instant().plus(Duration.ofHours(settings.get("admin_warning_hours"))))).update();
+        if (due == 0) return;
+        for (String phone : db.sql("SELECT phone_number FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'").query(String.class).list()) {
+            sms.send(phone, "Zeidi: " + (due == 1 ? "1 case" : due + " cases") + " must be decided within " + settings.get("admin_warning_hours") + " hours. Open To do in Zeidi.");
         }
     }
 

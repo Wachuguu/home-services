@@ -35,7 +35,17 @@ public class JobViews {
                        String area, String estate, String landmark, Integer distanceKm,
                        Person client, Provider provider, Integer unitPriceKes, Integer priceKes, Integer youGetKes,
                        Invitation invitation, Instant payBy, List<Asked> questions, List<Question> canAsk,
-                       Set<JobStep> steps, List<UUID> photos, Visit visit, WorkViews.Work work, Instant createdAt) {}
+                       Set<JobStep> steps, List<UUID> photos, Visit visit, WorkViews.Work work, Problem problem, boolean frozen, Instant createdAt) {}
+    /**
+     * A reported problem, or a payout that our team checks with both sides.
+     * @param reason        what was reported. Empty when only the payout is checked
+     * @param evidenceUntil until when both sides can add something
+     * @param mine          what this person sent. Each side sees only its own
+     * @param decision      empty until our team decided
+     */
+    public record Problem(String reason, Instant evidenceUntil, Instant decideBy, List<Told> mine, Decision decision) {}
+    public record Told(String text, UUID photoId, Instant at) {}
+    public record Decision(int refundKes, String reason, Instant at) {}
     /**
      * The latest visit of a paid job. Never contains the code.
      * @param noShowFrom      when the client can report that nobody came
@@ -104,9 +114,19 @@ public class JobViews {
                 job.getProvider() == null ? null : new Provider(job.getProvider().getId(), job.getProvider().getFullName(),
                         job.getProvider().getProfileImageUrl(), job.getProvider().getRating(), job.getProvider().getTotalReviews()),
                 job.getUnitPriceKes(), price,
-                worker && price != null ? WorkViews.youGet(job) : null,
+                worker && price != null ? works.youGet(job) : null,
                 invitation, job.getPayBy(), questions, role == Role.ASKED ? canAsk(job) : List.of(),
-                works.possible(steps(job, role, invitation, questions, visit), job, role, visit, work), photos.visibleTo(opened), visit, work, job.getCreatedAt());
+                works.possible(steps(job, role, invitation, questions, visit), job, role, visit, work), photos.visibleTo(opened), visit, work, role == Role.ASKED ? null : problem(job, opened.personId()), job.getFrozenAt() != null, job.getCreatedAt());
+    }
+
+    private Problem problem(Job job, UUID person) {
+        return db.sql("SELECT * FROM cases WHERE job_id = ? AND (evidence_until IS NOT NULL AND (status = 'OPEN' OR outcome IS NOT NULL) OR kind = 'HELD_PAYOUT' AND outcome IS NOT NULL) "
+                        + "ORDER BY opened_at DESC, status DESC LIMIT 1").param(job.getId())
+                .query((row, n) -> new Problem(row.getString("note"), instant(row.getTimestamp("evidence_until")), instant(row.getTimestamp("decide_by")),
+                        db.sql("SELECT text, photo_id, at FROM case_evidence WHERE case_id = ? AND person_id = ? ORDER BY at, id")
+                                .params(row.getObject("id", UUID.class), person).query(Told.class).list(),
+                        row.getString("outcome") == null ? null : new Decision(row.getInt("refund_kes"), row.getString("decision"), instant(row.getTimestamp("closed_at")))))
+                .optional().orElse(null);
     }
 
     private Visit visit(Job job, Role role) {
