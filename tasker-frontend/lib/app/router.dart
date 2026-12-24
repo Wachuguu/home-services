@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../features/auth/domain/models/user.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/auth/presentation/screens/splash_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
@@ -19,6 +20,14 @@ import '../features/profile/presentation/screens/profile_screen.dart';
 const _publicPages = {'/client-home', '/categories'};
 const _loginPages = {'/login', '/register'};
 
+String _home(User user) => user.role == 'CLIENT' ? '/client-home' : '/provider-home';
+
+/// The page someone wanted before they had to log in. Only pages inside the app.
+String? _wanted(Uri page) {
+  final from = page.queryParameters['from'];
+  return from != null && from.startsWith('/') && !from.startsWith('//') ? from : null;
+}
+
 /// Moves by itself when someone logs in or out.
 final routerProvider = Provider<GoRouter>((ref) {
   final navigator = GlobalKey<NavigatorState>();
@@ -33,7 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       final page = state.matchedLocation;
-      final wanted = state.uri.queryParameters['from'];
+      final wanted = _wanted(state.uri);
       String withWanted(String path) => Uri(path: path, queryParameters: {'from': wanted ?? state.uri.toString()}).toString();
 
       if (auth.isLoading) return page == '/' ? null : withWanted('/');
@@ -43,9 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return _publicPages.contains(page) || _loginPages.contains(page) ? null : withWanted('/login');
       }
       if (page != '/' && !_loginPages.contains(page)) return null;
-      // Only addresses inside the app, never another website.
-      if (wanted != null && wanted.startsWith('/') && !wanted.startsWith('//')) return wanted;
-      return user.role == 'CLIENT' ? '/client-home' : '/provider-home';
+      return wanted ?? _home(user);
     },
     routes: [
       GoRoute(
@@ -103,13 +110,23 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(router.dispose);
 
-  ref.listen(userIdProvider, (before, now) {
-    if (before != null && now == null) router.go('/login'); // logged out
-  });
-
   // The login ended while someone was busy: log in on top, so the screen below keeps what was typed.
   Route<void>? onTop;
   String? before;
+  ref.listen(userIdProvider, (before, now) {
+    if (now == null) {
+      if (before != null) router.go('/login'); // logged out
+    } else if (before == null && onTop == null) {
+      // The redirect above cannot close pages that were opened on top, such as login and sign-up.
+      final open = router.routerDelegate.currentConfiguration;
+      final pages = [open.uri, ...open.matches.whereType<ImperativeRouteMatch>().map((match) => match.matches.uri)];
+      if (pages.length == 1) return;
+      final wanted = pages.map(_wanted).nonNulls.lastOrNull;
+      router.go(_home(ref.read(authControllerProvider).value!));
+      // On top of home, so that Back leads home.
+      if (wanted != null) WidgetsBinding.instance.addPostFrameCallback((_) => router.push(wanted));
+    }
+  });
   ref.listen(loginNeededAgainProvider, (_, needed) {
     final top = navigator.currentState;
     if (top == null) return;
@@ -122,7 +139,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (onTop!.isActive) top.removeRoute(onTop!);
       onTop = null;
       final now = ref.read(authControllerProvider).value;
-      if (now != null && now.id != before) router.go(now.role == 'CLIENT' ? '/client-home' : '/provider-home');
+      if (now != null && now.id != before) router.go(_home(now));
     }
   });
   return router;

@@ -152,4 +152,24 @@ void main() {
     await wait(tester);
     expect(find.text('Log In'), findsOneWidget);
   });
+
+  testWidgets('signing up from a service goes on with that service', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await openApp(tester, FakeServer());
+    await tester.tap(find.text('See services without an account'));
+    await wait(tester);
+    await tester.tap(find.text('House cleaning').first);
+    await wait(tester);
+    await tester.tap(find.text("Don't have an account? Register"));
+    await wait(tester);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Amina');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Phone Number'), '0711000001');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'purple kettle roof');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Confirm Password'), 'purple kettle roof');
+    await tester.tap(find.byType(CheckboxListTile));
+    await wait(tester, steps: 5);
+    await tester.tap(find.text('Register'));
+    await wait(tester);
+    expect(find.widgetWithText(TextFormField, 'Task Title'), findsOneWidget);
+  });
 }
