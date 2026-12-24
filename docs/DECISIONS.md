@@ -336,7 +336,8 @@ All these numbers can be changed by an admin.
 ### A-29 The app is called Zeidi (24 December 2026)
 **Decision:** the name is Zeidi and the slogan is "Get more done." Both live in one file, `tasker-frontend/lib/core/config/brand.dart`. Packages, folders and the database keep their old names.
 **Look:** the logo files and screens in `docs/design/` are the reference for every client screen: colours, wording and the Nielsen heuristics shown there. They replace the earlier design canvas where the two differ. If a screen shows a different business rule, the rule in these documents wins and the difference is raised with the owner.
-**Open:** `docs/design/` was not in the project on this date, so no screen has been changed to match it yet.
+**Final logo:** a sharp Z called "the strike", on the main colour #0B3B3C. A Z with a plus sign is the old one.
+**Open:** `docs/design/` only has the app icon so far. `DESIGN.md`, `screens/` and `source/` are missing, so no screen has been changed yet.
 
 ## Technical decisions
 
