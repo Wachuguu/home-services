@@ -1,10 +1,11 @@
 package com.tasker.service;
 
+import com.tasker.exception.InvalidInputException;
+import com.tasker.exception.WrongLoginException;
 import com.tasker.dto.request.LoginRequest;
 import com.tasker.dto.request.RegisterRequest;
 import com.tasker.dto.response.AuthResponse;
 import com.tasker.exception.DuplicateResourceException;
-import com.tasker.exception.ResourceNotFoundException;
 import com.tasker.model.User;
 import com.tasker.model.UserRole;
 import com.tasker.repository.UserRepository;
@@ -82,16 +83,16 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (request.role() == null || request.role() == UserRole.ADMIN || (request.role() != UserRole.CLIENT && request.role() != UserRole.PROVIDER)) {
-            throw new IllegalArgumentException("Registration accepts only CLIENT or PROVIDER role");
+            throw new InvalidInputException("Choose client or provider.");
         }
         if (!request.email().contains("@")) {
-            throw new IllegalArgumentException("missing required email syntax");
+            throw new InvalidInputException("Enter a full email address.");
         }
         if (userRepository.existsByEmail(request.email())) {
-            throw new DuplicateResourceException("email already exists");
+            throw new DuplicateResourceException("This email already has an account. Log in instead.");
         }
         if (userRepository.existsByPhoneNumber(request.phoneNumber())) {
-            throw new DuplicateResourceException("there is a user that has the same registered number");
+            throw new DuplicateResourceException("This phone number already has an account. Log in instead.");
         }
 
         User user = User.builder()
@@ -113,10 +114,10 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.email()));
+                .orElseThrow(WrongLoginException::new);
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new RuntimeException("Invalid credentials"); // Could be custom exception
+            throw new WrongLoginException();
         }
 
         UserPrincipal principal = UserPrincipal.fromUser(user);

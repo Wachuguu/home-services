@@ -1,5 +1,6 @@
 package com.tasker.service;
 
+import com.tasker.exception.InvalidInputException;
 import com.tasker.dto.response.ProviderAvailabilityResponse;
 import com.tasker.dto.response.ProviderMatchResponse;
 import com.tasker.exception.ResourceNotFoundException;
@@ -78,25 +79,25 @@ public class LocationService {
 
     private void validateSearchParams(Integer categoryId, double latitude, double longitude, Integer radiusKm, Integer limit) {
         if (categoryId == null || categoryId <= 0) {
-            throw new IllegalArgumentException("Category ID must be provided and positive");
+            throw new InvalidInputException("Category ID must be provided and positive");
         }
         if (latitude < -90.0 || latitude > 90.0) {
-            throw new IllegalArgumentException("Latitude must be between -90 and 90 degrees");
+            throw new InvalidInputException("Latitude must be between -90 and 90 degrees");
         }
         if (longitude < -180.0 || longitude > 180.0) {
-            throw new IllegalArgumentException("Longitude must be between -180 and 180 degrees");
+            throw new InvalidInputException("Longitude must be between -180 and 180 degrees");
         }
         if (radiusKm != null && radiusKm <= 0) {
-            throw new IllegalArgumentException("Radius must be greater than 0 km");
+            throw new InvalidInputException("Radius must be greater than 0 km");
         }
         if (radiusKm != null && radiusKm > MAX_RADIUS_KM) {
-            throw new IllegalArgumentException("Radius cannot exceed " + MAX_RADIUS_KM + " km");
+            throw new InvalidInputException("Radius cannot exceed " + MAX_RADIUS_KM + " km");
         }
         if (limit != null && limit <= 0) {
-            throw new IllegalArgumentException("Limit must be greater than 0");
+            throw new InvalidInputException("Limit must be greater than 0");
         }
         if (limit != null && limit > MAX_LIMIT) {
-            throw new IllegalArgumentException("Limit cannot exceed " + MAX_LIMIT);
+            throw new InvalidInputException("Limit cannot exceed " + MAX_LIMIT);
         }
     }
 }

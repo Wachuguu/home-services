@@ -1,7 +1,14 @@
 package com.tasker.exception;
 
+import java.util.Map;
+
+/** Does not exist, or is not yours. The person cannot tell which. Details stay out of the message. */
 public class ResourceNotFoundException extends RuntimeException {
+
+    private static final Map<String, String> NAMES =
+            Map.of("Job", "job", "Payment", "payment", "User", "account", "ServiceCategory", "service");
+
     public ResourceNotFoundException(String resourceName, String fieldName, Object fieldValue) {
-        super(String.format("%s not found with %s : '%s'", resourceName, fieldName, fieldValue));
+        super("We cannot find this " + NAMES.getOrDefault(resourceName, "item") + ".");
     }
 }

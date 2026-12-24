@@ -1,5 +1,6 @@
 package com.tasker.service;
 
+import java.time.Clock;
 import com.tasker.payment.GatewayResult;
 import com.tasker.payment.PaymentGateway;
 import com.tasker.dto.request.InitiatePaymentRequest;
@@ -16,7 +17,7 @@ import com.tasker.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,13 +29,15 @@ public class PaymentService {
     private final JobRepository jobRepository;
     private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
+    private final Clock clock;
 
     public PaymentService(PaymentRepository paymentRepository, JobRepository jobRepository,
-                          PaymentGateway paymentGateway, NotificationService notificationService) {
+                          PaymentGateway paymentGateway, NotificationService notificationService, Clock clock) {
         this.paymentRepository = paymentRepository;
         this.jobRepository = jobRepository;
         this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -43,7 +46,7 @@ public class PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", request.jobId()));
 
         if (job.getStatus() == JobStatus.COMPLETED || job.getStatus() == JobStatus.CANCELLED) {
-            throw new InvalidJobStateException("Cannot initiate payment for completed or cancelled job");
+            throw new InvalidJobStateException("This job is finished or cancelled, so it cannot be paid.");
         }
 
         GatewayResult result = paymentGateway.requestPayment(
@@ -81,7 +84,7 @@ public class PaymentService {
 
             if (resultCode == 0) {
                 payment.setStatus(PaymentStatus.HELD);
-                payment.setEscrowHeldAt(LocalDateTime.now());
+                payment.setEscrowHeldAt(clock.instant());
                 
                 payment.setMpesaReceiptNumber(receiptNumber(stkCallback));
 
@@ -109,7 +112,7 @@ public class PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Payment", "jobId", jobId));
 
         if (payment.getStatus() != PaymentStatus.HELD) {
-            throw new PaymentException("Payment is not in HELD state");
+            throw new InvalidJobStateException("There is no held payment for this job.");
         }
 
         String providerPhone = payment.getProvider().getPhoneNumber();
@@ -118,7 +121,7 @@ public class PaymentService {
         }
 
         payment.setStatus(PaymentStatus.RELEASED);
-        payment.setReleasedAt(LocalDateTime.now());
+        payment.setReleasedAt(clock.instant());
         payment = paymentRepository.save(payment);
 
         return PaymentResponse.fromEntity(payment);

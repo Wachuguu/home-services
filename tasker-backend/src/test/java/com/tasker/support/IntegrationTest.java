@@ -13,7 +13,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * The whole server, on a real PostgreSQL, with a clock the test controls and no real M-Pesa or SMS.
@@ -45,8 +44,7 @@ public abstract class IntegrationTest {
         @Bean
         @ServiceConnection
         PostgreSQLContainer postgres() {
-            return new PostgreSQLContainer(
-                    DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor("postgres"));
+            return TestDatabase.create();
         }
 
         @Bean @Primary TestClock testClock() { return new TestClock(); }

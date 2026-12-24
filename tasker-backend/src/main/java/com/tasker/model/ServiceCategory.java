@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "services")
@@ -25,5 +25,5 @@ public class ServiceCategory {
 
     /** Clients can only see and book visible services. */
     private boolean visible;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

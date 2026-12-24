@@ -1,5 +1,7 @@
 package com.tasker.security;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,7 +22,11 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    private final HandlerExceptionResolver resolver;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+        this.resolver = resolver;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 
@@ -37,6 +43,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
+                // Errors from security look like every other error (see GlobalExceptionHandler)
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, e) -> resolver.resolveException(request, response, null, e))
+                        .accessDeniedHandler((request, response, e) -> resolver.resolveException(request, response, null, e)))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

@@ -1,6 +1,6 @@
 package com.tasker.controller;
 
-import com.tasker.model.ProviderSkill;
+import com.tasker.dto.response.UnverifiedSkillResponse;
 import com.tasker.service.AdminService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,12 +20,12 @@ public class AdminController {
     }
 
     @GetMapping("/providers/unverified-skills")
-    public ResponseEntity<List<ProviderSkill>> getUnverifiedSkills() {
+    public ResponseEntity<List<UnverifiedSkillResponse>> getUnverifiedSkills() {
         return ResponseEntity.ok(adminService.getUnverifiedSkills());
     }
 
     @PutMapping("/providers/skills/{skillId}/verify")
-    public ResponseEntity<ProviderSkill> verifySkill(@PathVariable UUID skillId) {
+    public ResponseEntity<UnverifiedSkillResponse> verifySkill(@PathVariable UUID skillId) {
         return ResponseEntity.ok(adminService.verifySkill(skillId));
     }
 

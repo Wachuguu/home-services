@@ -1,85 +1,111 @@
 package com.tasker.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 
+/** Turns every failure into an {@link ApiError}. Nothing technical ever reaches the person. */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    public record ErrorResponse(int status, String message, LocalDateTime timestamp, Map<String, String> errors) {}
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleResourceNotFoundException(ResourceNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now(), null));
+    ResponseEntity<Object> notFound(ResourceNotFoundException e) {
+        return answer(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage());
     }
 
-    @ExceptionHandler(InvalidJobStateException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidJobStateException(InvalidJobStateException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), LocalDateTime.now(), null));
+    @ExceptionHandler(WrongLoginException.class)
+    ResponseEntity<Object> wrongLogin(WrongLoginException e) {
+        return answer(HttpStatus.UNAUTHORIZED, "WRONG_LOGIN", "That email and password do not match. Please try again.");
     }
 
-    @ExceptionHandler(PaymentException.class)
-    public ResponseEntity<ErrorResponse> handlePaymentException(PaymentException ex) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-                .body(new ErrorResponse(HttpStatus.UNPROCESSABLE_ENTITY.value(), ex.getMessage(), LocalDateTime.now(), null));
-    }
-
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateResourceException(DuplicateResourceException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now(), null));
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
-        Map<String, String> errors = new HashMap<>();
-        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            errors.put(error.getField(), error.getDefaultMessage());
-        }
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", LocalDateTime.now(), errors));
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<Object> notLoggedIn(AuthenticationException e) {
+        return answer(HttpStatus.UNAUTHORIZED, "NOT_LOGGED_IN", "Please log in to continue.");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "Access denied", LocalDateTime.now(), null));
+    ResponseEntity<Object> notAllowed(AccessDeniedException e) {
+        return answer(HttpStatus.FORBIDDEN, "NOT_ALLOWED", "Your account cannot do this.");
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), LocalDateTime.now(), null));
+    @ExceptionHandler(InvalidInputException.class)
+    ResponseEntity<Object> invalidInput(InvalidInputException e) {
+        return answer(HttpStatus.BAD_REQUEST, "INVALID_INPUT", e.getMessage());
     }
 
-    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(org.springframework.dao.DataIntegrityViolationException ex) {
-        String message = "Database constraint violation. Missing or invalid required fields (e.g., client ID or category ID).";
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message, LocalDateTime.now(), null));
+    @ExceptionHandler(InvalidJobStateException.class)
+    ResponseEntity<Object> notPossibleNow(InvalidJobStateException e) {
+        return answer(HttpStatus.CONFLICT, "NOT_POSSIBLE_NOW", e.getMessage());
     }
 
-    @ExceptionHandler(NullPointerException.class)
-    public ResponseEntity<ErrorResponse> handleNullPointerException(NullPointerException ex) {
-        String message = "A required resource or authentication context was null.";
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message, LocalDateTime.now(), null));
+    @ExceptionHandler(DuplicateResourceException.class)
+    ResponseEntity<Object> alreadyExists(DuplicateResourceException e) {
+        return answer(HttpStatus.CONFLICT, "ALREADY_EXISTS", e.getMessage());
+    }
+
+    @ExceptionHandler(PaymentException.class)
+    ResponseEntity<Object> payment(PaymentException e) {
+        return answer(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_NOT_STARTED", e.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Object> databaseRule(DataIntegrityViolationException e) {
+        log.warn("The database refused a change", e);
+        return answer(HttpStatus.CONFLICT, "NOT_POSSIBLE_NOW", "This could not be saved. Refresh and try again.");
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleException(Exception ex) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Internal server error", LocalDateTime.now(), null));
+    ResponseEntity<Object> broken(Exception e) {
+        String reference = UUID.randomUUID().toString().substring(0, 8);
+        log.error("Unexpected error, reference {}", reference, e);
+        return ResponseEntity.internalServerError().body(new ApiError("BROKEN",
+                "Something went wrong on our side. Try again. If it keeps happening, give support this number: " + reference,
+                null, reference));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> fields = new TreeMap<>();
+        for (FieldError error : e.getBindingResult().getFieldErrors()) {
+            fields.putIfAbsent(error.getField(), error.getDefaultMessage());
+        }
+        return ResponseEntity.badRequest()
+                .body(new ApiError("INVALID_INPUT", "Please check the marked fields.", fields, null));
+    }
+
+    /** Everything Spring itself refuses: unreadable JSON, unknown address, wrong method and so on. */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            return broken(e);
+        }
+        ApiError error = status.value() == 404
+                ? ApiError.of("NOT_FOUND", "We cannot find this.")
+                : ApiError.of("INVALID_INPUT", "The app sent something we could not read. Please update the app and try again.");
+        return ResponseEntity.status(status).headers(headers).body(error);
+    }
+
+    private static ResponseEntity<Object> answer(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(ApiError.of(code, message));
     }
 }

@@ -1,5 +1,6 @@
 package com.tasker.service;
 
+import java.time.Clock;
 import com.tasker.dto.request.CreateJobRequest;
 import com.tasker.dto.response.JobResponse;
 import com.tasker.exception.InvalidJobStateException;
@@ -18,7 +19,7 @@ import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,16 +33,18 @@ public class JobService {
     private final ServiceCategoryRepository serviceCategoryRepository;
     private final LocationService locationService;
     private final NotificationService notificationService;
+    private final Clock clock;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     public JobService(JobRepository jobRepository, UserRepository userRepository,
                       ServiceCategoryRepository serviceCategoryRepository,
-                      LocationService locationService, NotificationService notificationService) {
+                      LocationService locationService, NotificationService notificationService, Clock clock) {
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.serviceCategoryRepository = serviceCategoryRepository;
         this.locationService = locationService;
         this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -119,7 +122,7 @@ public class JobService {
         }
 
         job.setStatus(JobStatus.IN_PROGRESS);
-        job.setStartedAt(LocalDateTime.now());
+        job.setStartedAt(clock.instant());
         job = jobRepository.save(job);
 
         return JobResponse.fromEntity(job);
@@ -138,7 +141,7 @@ public class JobService {
         }
 
         job.setStatus(JobStatus.COMPLETED);
-        job.setCompletedAt(LocalDateTime.now());
+        job.setCompletedAt(clock.instant());
         job = jobRepository.save(job);
 
         return JobResponse.fromEntity(job);

@@ -3,7 +3,7 @@ package com.tasker.dto.response;
 import com.tasker.model.Job;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record JobResponse(
@@ -22,10 +22,10 @@ public record JobResponse(
         String address,
         BigDecimal estimatedCost,
         BigDecimal finalCost,
-        LocalDateTime scheduledAt,
-        LocalDateTime startedAt,
-        LocalDateTime completedAt,
-        LocalDateTime createdAt
+        Instant scheduledAt,
+        Instant startedAt,
+        Instant completedAt,
+        Instant createdAt
 ) {
     public static JobResponse fromEntity(Job job) {
         Double lat = job.getLocation() != null ? job.getLocation().getY() : null;

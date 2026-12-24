@@ -29,7 +29,7 @@ class PaymentRequestTest extends IntegrationTest {
         String job = createJob(client);
         mpesa.nextAnswer(new GatewayResult.Rejected("test"));
 
-        pay(client, job).andExpect(status().is4xxClientError());
+        pay(client, job).andExpect(status().isServiceUnavailable());
 
         assertThat(db.queryForObject("SELECT count(*) FROM payments", Integer.class)).isZero();
     }

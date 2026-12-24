@@ -1,5 +1,6 @@
 package com.tasker.controller;
 
+import com.tasker.dto.request.ChooseProviderRequest;
 import com.tasker.dto.request.CreateJobRequest;
 import com.tasker.dto.response.JobResponse;
 import com.tasker.model.UserRole;
@@ -12,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -46,9 +46,8 @@ public class JobController {
     }
 
     @PostMapping("/{id}/match")
-    public ResponseEntity<JobResponse> matchProvider(@PathVariable UUID id, @RequestBody Map<String, String> body) {
-        UUID providerId = UUID.fromString(body.get("providerId"));
-        return ResponseEntity.ok(jobService.matchProvider(id, providerId));
+    public ResponseEntity<JobResponse> matchProvider(@PathVariable UUID id, @RequestBody @Valid ChooseProviderRequest request) {
+        return ResponseEntity.ok(jobService.matchProvider(id, request.providerId()));
     }
 
     @PutMapping("/{id}/start")

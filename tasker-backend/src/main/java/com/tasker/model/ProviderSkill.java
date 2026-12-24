@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -35,5 +35,5 @@ public class ProviderSkill {
     @Builder.Default
     private Boolean verified = false;
 
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

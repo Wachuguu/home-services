@@ -3,7 +3,7 @@ package com.tasker.dto.response;
 import com.tasker.model.Payment;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record PaymentResponse(
@@ -12,7 +12,7 @@ public record PaymentResponse(
         BigDecimal amount,
         String status,
         String mpesaReceiptNumber,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
     public static PaymentResponse fromEntity(Payment payment) {
         return new PaymentResponse(

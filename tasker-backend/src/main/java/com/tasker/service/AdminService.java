@@ -1,5 +1,6 @@
 package com.tasker.service;
 
+import com.tasker.dto.response.UnverifiedSkillResponse;
 import com.tasker.model.ProviderSkill;
 import com.tasker.repository.JobRepository;
 import com.tasker.repository.PaymentRepository;
@@ -30,16 +31,17 @@ public class AdminService {
         this.paymentRepository = paymentRepository;
     }
 
-    public List<ProviderSkill> getUnverifiedSkills() {
-        return providerSkillRepository.findByVerifiedFalse();
+    @Transactional(readOnly = true)
+    public List<UnverifiedSkillResponse> getUnverifiedSkills() {
+        return providerSkillRepository.findByVerifiedFalse().stream().map(UnverifiedSkillResponse::fromEntity).toList();
     }
 
     @Transactional
-    public ProviderSkill verifySkill(UUID skillId) {
+    public UnverifiedSkillResponse verifySkill(UUID skillId) {
         ProviderSkill skill = providerSkillRepository.findById(skillId)
                 .orElseThrow(() -> new ResourceNotFoundException("ProviderSkill", "id", skillId));
         skill.setVerified(true);
-        return providerSkillRepository.save(skill);
+        return UnverifiedSkillResponse.fromEntity(providerSkillRepository.save(skill));
     }
 
     public Map<String, Long> getDashboardStats() {

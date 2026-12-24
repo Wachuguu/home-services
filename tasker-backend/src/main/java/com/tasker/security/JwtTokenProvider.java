@@ -1,5 +1,7 @@
 package com.tasker.security;
 
+import java.time.Instant;
+import java.time.Clock;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -20,25 +22,30 @@ public class JwtTokenProvider {
     @Value("${app.jwt.expiration-ms:86400000}")
     private long jwtExpirationMs;
 
+    private final Clock clock;
+
+    public JwtTokenProvider(Clock clock) {
+        this.clock = clock;
+    }
+
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(UserPrincipal principal) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        Instant now = clock.instant();
 
         return Jwts.builder()
                 .subject(principal.getId().toString())
                 .claim("role", principal.getRole().name())
-                .issuedAt(now)
-                .expiration(expiryDate)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(jwtExpirationMs)))
                 .signWith(getSigningKey())
                 .compact();
     }
 
     public UUID getUserIdFromToken(String token) {
-        Claims claims = Jwts.parser()
+        Claims claims = Jwts.parser().clock(() -> Date.from(clock.instant()))
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
@@ -49,7 +56,7 @@ public class JwtTokenProvider {
 
     public boolean validateToken(String token) {
         try {
-            Jwts.parser()
+            Jwts.parser().clock(() -> Date.from(clock.instant()))
                     .verifyWith(getSigningKey())
                     .build()
                     .parseSignedClaims(token);

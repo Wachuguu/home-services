@@ -140,6 +140,14 @@
         <finalName>app</finalName>
         <plugins>
             <plugin>
+                <!-- Tests are short, so quick start matters more than top speed. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Xmx512m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
                 <!-- Development settings and test accounts never go into the finished server. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
