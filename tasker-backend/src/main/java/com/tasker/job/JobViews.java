@@ -42,7 +42,13 @@ public class JobViews {
      * @param codeLocked      too many wrong codes, so an admin must make a new one
      * @param needsPhoto      for the provider: the phone gave no location at the door
      */
-    public record Visit(Instant setOffFrom, Instant noShowFrom, Instant setOffAt, Instant arrivedAt, boolean codeLocked, boolean needsPhoto) {}
+    public record Visit(Instant setOffFrom, Instant noShowFrom, Instant setOffAt, Instant arrivedAt, boolean codeLocked, boolean needsPhoto, Absence absence) {}
+    /**
+     * "Client not available". Both sides see where it stands.
+     * @param submitFrom the wait is over
+     * @param answerBy   until when the client can answer. Empty before the report was sent
+     */
+    public record Absence(Instant openedAt, boolean callTapped, Instant submitFrom, Instant submittedAt, Instant answerBy, boolean answered) {}
     public record Answer(String question, String answer) {}
     public record Person(UUID id, String name) {}
     public record Provider(UUID id, String name, String photoUrl, BigDecimal rating, int reviews) {}
@@ -105,7 +111,16 @@ public class JobViews {
                 .param(job.getId()).query((row, n) -> new Visit(job.getStartsAt().minus(Duration.ofMinutes(settings.get("set_off_before_minutes"))),
                         job.getStartsAt().plus(Duration.ofMinutes(settings.get("no_show_after_minutes"))),
                         instant(row.getTimestamp(1)), instant(row.getTimestamp(2)), row.getInt(3) >= settings.get("wrong_start_codes"),
-                        role == Role.PROVIDER && photos.needsWorkArea(job))).optional().orElse(null);
+                        role == Role.PROVIDER && photos.needsWorkArea(job), absence(job))).optional().orElse(null);
+    }
+
+    private Absence absence(Job job) {
+        return db.sql("SELECT r.opened_at, r.call_tapped_at, r.submitted_at, r.answered_at FROM absence_reports r JOIN visits v ON v.id = r.visit_id "
+                        + "WHERE v.job_id = ? AND v.arrived_at IS NULL AND v.closed_at IS NULL").param(job.getId())
+                .query((row, n) -> new Absence(instant(row.getTimestamp(1)), row.getTimestamp(2) != null,
+                        instant(row.getTimestamp(1)).plus(Duration.ofMinutes(settings.get("client_absent_wait_minutes"))), instant(row.getTimestamp(3)),
+                        row.getTimestamp(3) == null ? null : instant(row.getTimestamp(3)).plus(Duration.ofHours(settings.get("client_absent_answer_hours"))),
+                        row.getTimestamp(4) != null)).optional().orElse(null);
     }
 
     private static Instant instant(java.sql.Timestamp time) {
@@ -156,6 +171,9 @@ public class JobViews {
         }
         if (visit != null && clock.instant().isBefore(visit.noShowFrom())) {
             steps.remove(JobStep.NO_SHOW);
+        }
+        if (clock.instant().isBefore(job.getStartsAt())) {
+            steps.remove(JobStep.CLIENT_NOT_AVAILABLE);
         }
         if (job.getStatus() == JobStatus.IN_PROGRESS) {
             steps.remove(JobStep.CANCEL); // only after "Size is different"

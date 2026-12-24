@@ -26,12 +26,12 @@ class JobRulesTest {
     private static final Map<JobStep, Set<Role>> WHO = new EnumMap<>(JobStep.class);
     static {
         for (JobStep step : List.of(JobStep.CHOOSE_PROVIDER, JobStep.WITHDRAW_REQUEST, JobStep.ANSWER_QUESTION, JobStep.PAY,
-                JobStep.NO_SHOW, JobStep.DECLINE_QUOTE, JobStep.NO_PARTS, JobStep.MORE_WORK, JobStep.CONFIRM, JobStep.REVIEW)) {
+                JobStep.NO_SHOW, JobStep.DECLINE_QUOTE, JobStep.NO_PARTS, JobStep.MORE_WORK, JobStep.CONFIRM, JobStep.REVIEW, JobStep.TICK_SHOPPING_LIST)) {
             WHO.put(step, Set.of(CLIENT));
         }
         for (JobStep step : List.of(JobStep.ASK_QUESTION, JobStep.ACCEPT, JobStep.DECLINE)) WHO.put(step, Set.of(ASKED));
         for (JobStep step : List.of(JobStep.WITHDRAW, JobStep.SET_OFF, JobStep.CLIENT_NOT_AVAILABLE, JobStep.SEND_QUOTE,
-                JobStep.LEAVE_WITHOUT_QUOTE, JobStep.REPORT_REQUEST)) {
+                JobStep.LEAVE_WITHOUT_QUOTE, JobStep.REPORT_REQUEST, JobStep.WRITE_SHOPPING_LIST)) {
             WHO.put(step, Set.of(PROVIDER));
         }
         for (JobStep step : List.of(JobStep.SEND_CHANGE, JobStep.ANSWER_CHANGE, JobStep.PROPOSE_RETURN, JobStep.AGREE_RETURN)) {

@@ -43,6 +43,7 @@ public class Cancellations {
     private final JobViews views;
     private final Bookings bookings;
     private final OpenVisits visits;
+    private final AbsenceReports absences;
     private final CaseQueue cases;
     private final Charges charges;
     private final Settlements settlements;
@@ -51,12 +52,13 @@ public class Cancellations {
     private final JdbcClient db;
     private final Clock clock;
 
-    Cancellations(JobAccess access, JobViews views, Bookings bookings, OpenVisits visits, CaseQueue cases, Charges charges, Settlements settlements,
+    Cancellations(JobAccess access, JobViews views, Bookings bookings, OpenVisits visits, AbsenceReports absences, CaseQueue cases, Charges charges, Settlements settlements,
                   JobMessages messages, Settings settings, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
         this.bookings = bookings;
         this.visits = visits;
+        this.absences = absences;
         this.cases = cases;
         this.charges = charges;
         this.settlements = settlements;
@@ -137,6 +139,9 @@ public class Cancellations {
         if (clock.instant().isBefore(job.getStartsAt().plus(Duration.ofMinutes(minutes)))) {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_EARLY", "You can report this from " + minutes + " minutes after the booked time. Try calling first.");
         }
+        if (absences.clientSaysNobodyCame(opened)) {
+            return views.view(opened); // the provider says that the client was not there, so an admin decides
+        }
         var provider = job.getProvider();
         int back = bookings.release(opened, JobStep.NO_SHOW);
         messages.sms(job.getClient(), "We are sorry that " + firstName(provider) + " did not come. KES " + thousands(back)
@@ -153,7 +158,7 @@ public class Cancellations {
     void nobodyArrived(UUID jobId) {
         Opened opened = access.lockForSystem(jobId);
         Job job = opened.job();
-        if (!isPaid(job)) return;
+        if (!isPaid(job) || absences.of(jobId).filter(report -> report.submittedAt() != null).isPresent()) return;
         if (late(job, "nobody_arrived_refund_hours")) {
             end(opened, JobStep.TIME_IS_UP, 0, false);
             messages.sms(job.getProvider(), "The " + job.getService().getName() + " job was cancelled, because no start code was entered.");

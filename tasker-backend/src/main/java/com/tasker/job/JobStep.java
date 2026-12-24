@@ -9,6 +9,7 @@ public enum JobStep {
     SEND_CHANGE, ANSWER_CHANGE, REPORT_REQUEST,
     PROPOSE_RETURN, AGREE_RETURN, NO_PARTS,
     FINISH, MORE_WORK, CONFIRM, REPORT_PROBLEM, REVIEW,
+    WRITE_SHOPPING_LIST, TICK_SHOPPING_LIST,
     /** An admin decides a case. */
     DECIDE,
     /** A deadline passed. */

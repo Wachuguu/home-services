@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,7 +22,8 @@ import java.util.UUID;
 @RequestMapping("/api/v1/admin")
 public class AdminCaseController {
 
-    record DecideBody(@NotNull(message = "Choose what happens.") Outcome outcome, @NotBlank(message = "Write a reason.") @Size(max = 500) String reason) {}
+    record DecideBody(@NotNull(message = "Choose what happens.") Outcome outcome, Instant newTime,
+                      @NotBlank(message = "Write a reason.") @Size(max = 500) String reason) {}
     record ReasonBody(@NotBlank(message = "Write a reason.") @Size(max = 500) String reason) {}
 
     private final Cases cases;
@@ -37,7 +39,7 @@ public class AdminCaseController {
 
     @PostMapping("/cases/{id}/decide")
     ResponseEntity<Void> decide(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid DecideBody body) {
-        return answer(cases.decide(id, admin, body.outcome(), body.reason()));
+        return answer(cases.decide(id, admin, body.outcome(), body.newTime(), body.reason()));
     }
 
     @PostMapping("/jobs/{id}/cancel")

@@ -74,6 +74,17 @@ public final class JobRules {
             rule("J33", CANCEL, ADMIN, ON_THE_WAY, CANCELLED),
             rule("J33", TIME_IS_UP, SYSTEM, BOOKED, CANCELLED),
             rule("J33", TIME_IS_UP, SYSTEM, ON_THE_WAY, CANCELLED),
+            // The shopping list, from payment until the work is finished
+            stay(null, WRITE_SHOPPING_LIST, PROVIDER, BOOKED),
+            stay(null, TICK_SHOPPING_LIST, CLIENT, BOOKED),
+            stay(null, WRITE_SHOPPING_LIST, PROVIDER, ON_THE_WAY),
+            stay(null, TICK_SHOPPING_LIST, CLIENT, ON_THE_WAY),
+            stay(null, WRITE_SHOPPING_LIST, PROVIDER, INSPECTING, QUOTES),
+            stay(null, TICK_SHOPPING_LIST, CLIENT, INSPECTING, QUOTES),
+            stay(null, WRITE_SHOPPING_LIST, PROVIDER, IN_PROGRESS),
+            stay(null, TICK_SHOPPING_LIST, CLIENT, IN_PROGRESS),
+            stay(null, WRITE_SHOPPING_LIST, PROVIDER, RETURN_DUE, QUOTES),
+            stay(null, TICK_SHOPPING_LIST, CLIENT, RETURN_DUE, QUOTES),
             // The quote
             stay("J14", SEND_QUOTE, PROVIDER, INSPECTING, QUOTES),
             rule("J15", PAYMENT_CONFIRMED, SYSTEM, INSPECTING, IN_PROGRESS, QUOTES),
