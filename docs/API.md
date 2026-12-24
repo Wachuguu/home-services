@@ -1,0 +1,230 @@
+# API
+
+Status: **Approved on 24 December 2026.**
+
+## Summary
+
+- This lists every request the app can make to the server, and who may make it. It describes what will be built, not what exists today.
+- The server decides every price and every allowed action. The app only asks.
+- A stranger asking about someone else's job gets "not found".
+- Payments are believed only after we check with M-Pesa ourselves.
+- We start with a fresh database, so there is nothing to convert.
+
+Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+## 1. General rules
+
+- Base path `/api/v1`, JSON only. Database entities are never returned.
+- **Money** is whole shillings. **Time** is UTC, for example `2026-12-29T07:00:00Z`.
+- `Idempotency-Key` is required to create jobs, charges and payments. The same key and body gives the first answer again.
+- Repeating a finished action returns 200 and the current job.
+- `shownPrice` and `shownRefund` in a request are only compared with the server's value. They never set an amount.
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid input. `fields` says which |
+| 401 | Not logged in, or wrong login |
+| 403 | Your job, but not your action |
+| 404 | Does not exist, or is not yours. Both look the same |
+| 409 | Not possible now. `code` says why, for example `PRICE_CHANGED`, `REFUND_CHANGED`, `PAYMENT_CHECKING`, `TOO_EARLY` |
+| 422 | Same idempotency key, different body |
+| 423 | Start code locked |
+| 429 | Too many tries |
+| 503 | M-Pesa did not take the request. No payment started |
+
+```json
+{"status": 409, "code": "REFUND_CHANGED", "detail": "The provider has set off.", "traceId": "a1b2", "fields": {}}
+```
+
+## 2. Endpoints
+
+### Public
+
+| Endpoint | Notes |
+|---|---|
+| `POST auth/register`, `verify-otp`, `resend-otp` | Register always answers 202, so nobody can test which numbers have accounts |
+| `POST auth/login`, `refresh`, `logout`, `password-reset` | Limited per phone number |
+| `GET services` | Visible services, sizes, questions |
+| `GET health` | |
+| `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed |
+| `POST links/{linkId}/opened` | Random ID, sent by the page once it is open. Evidence only, shows no job data |
+| `POST hooks/sms/{token}` | SMS delivery reports, if available. Evidence only |
+
+### Any logged-in user, about themselves
+
+| Endpoint | Who |
+|---|---|
+| `GET me`, `PATCH me`, `POST me/devices` | everyone |
+| `GET jobs` | own jobs |
+| `POST me/application`, `GET me/application`, `POST me/application/files` | provider |
+| `GET me/prices`, `PUT me/prices` | provider |
+| `PUT me/availability`, `PUT me/payout-number` | provider |
+| `GET me/requests`, `GET me/earnings` | provider |
+| `GET me/cases`, `POST me/cases/{id}/reply` | the person named in the case |
+
+### Jobs
+
+| Endpoint | Who | Change |
+|---|---|---|
+| `POST jobs` | client, verified phone | J1 |
+| `POST jobs/{id}/book-again` | the client of a completed job | new J1 with the provider chosen |
+| `GET jobs/{id}`, `jobs/{id}/events` | participants, admin | Records that the client opened the job |
+| `PATCH jobs/{id}` | client, while REQUESTED and no provider is being asked | details, time |
+| `GET jobs/{id}/providers?maxPrice&sort` | client | |
+| `POST jobs/{id}/invitations` `{providerId, shownPrice}` | client | J2 |
+| `DELETE jobs/{id}/invitations/current` | client | J4 |
+| `POST jobs/{id}/questions` `{questionId}` | chosen provider | J3 |
+| `POST jobs/{id}/questions/{qid}/answer` | client | J3 |
+| `POST jobs/{id}/accept`, `decline` | chosen provider | J5, J4 |
+| `POST jobs/{id}/payments` `{chargeId, phone}` | client | J6, J15, J18. No amount |
+| `GET jobs/{id}/payments`, `jobs/{id}/refunds` | client, admin | |
+| `GET jobs/{id}/contact` | participants after payment | each view recorded |
+| `GET jobs/{id}/code` | client, until used | |
+| `GET jobs/{id}/shopping-list`, `PUT jobs/{id}/shopping-list` | participants read; job's provider writes, from payment | |
+| `PATCH jobs/{id}/shopping-list/{itemId}` | client ticks items | |
+| `POST jobs/{id}/set-off` `{location}` | job's provider | J8, J34 |
+| `POST jobs/{id}/arrive` `{code, location}` | job's provider | J9, J22 |
+| `POST jobs/{id}/client-not-available` `{location}`, then `.../call-tapped`, `.../submit` | job's provider | J13, J24 |
+| `POST jobs/{id}/withdraw` | job's provider | J7, J10 |
+| `POST jobs/{id}/no-show` | client | J10, J24 |
+| `GET jobs/{id}/cancel-preview`, `POST jobs/{id}/cancel` `{shownRefund}` | client | J11, J12, J19, J23, J32 |
+| `POST jobs/{id}/quote` `{labour, note}` | job's provider | J14 |
+| `POST jobs/{id}/leave-without-quote` | job's provider | admin case, J17 |
+| `POST jobs/{id}/changes` `{type, sizeId or hours or labour, reason}` | job's provider; client only for a smaller size | J18 |
+| `POST jobs/{id}/charges/{cid}/approve` | client; provider for a smaller size | J15, J18 |
+| `POST jobs/{id}/charges/{cid}/decline` `{reason, visitConfirmed}` | client; provider for a smaller size | J16, J18 |
+| `POST jobs/{id}/charges/{cid}/withdraw` | whoever sent it | J18 |
+| `POST jobs/{id}/return-visit` `{time}`, `return-visit/accept`, `return-visit/decline` | either proposes, the other answers | J20, J21 |
+| `POST jobs/{id}/no-parts` | client | J23 |
+| `POST jobs/{id}/finish` | job's provider, with a photo | J25 |
+| `POST jobs/{id}/more-work` | client, hourly | J26 |
+| `POST jobs/{id}/report-request` | job's provider | unreasonable request, admin case |
+| `POST jobs/{id}/confirm` | client | J27 |
+| `POST jobs/{id}/problem` `{reason}` | client | J30 |
+| `POST jobs/{id}/review` | client, completed | |
+| `POST jobs/{id}/photos`, `GET jobs/{id}/photos` | participants, by kind and status | |
+
+### Admin
+
+Admin login needs a second factor. Every action needs a reason and is recorded.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET admin/cases`, `admin/cases/{id}` | The queue |
+| `POST admin/cases/{id}/contact-attempts` | Record a try to reach the client |
+| `POST admin/cases/{id}/ask-evidence` | Starts the 24 hours |
+| `POST admin/cases/{id}/decide` `{outcome, refundKes, newTime, reason}`. `newTime` only for rebooking | J12, J13, J17, J24, J29, J31 |
+| `POST admin/approvals/{id}/approve` | Second admin, never the same person |
+| `POST admin/jobs/{id}/arrive`, `finish`, `problem`, `cancel` | J9, J22, J25, J30, J32, J33 |
+| `POST admin/jobs/{id}/code/unlock` | Makes a new code |
+| `POST admin/jobs/{id}/freeze`, `unfreeze` | While frozen: no automatic completion, payout or refund |
+| `GET admin/jobs/{id}` | Full history |
+| `GET admin/providers`, `providers/{id}`, `providers/{id}/files` | |
+| `POST admin/providers/{id}/approve`, `reject`, `suspend` | |
+| `GET admin/services`, `POST`, `PATCH admin/services/{id}` | Type, sizes, questions, ranges, visible or hidden |
+| `GET admin/areas`, `PUT admin/areas` | Served areas |
+| `GET admin/settings`, `PATCH admin/settings` | Includes commission and the "SMS problems" switch |
+| `GET admin/payments`, `payouts`, `refunds` | |
+| `POST admin/payments/{id}/recheck`, `admin/payouts/{id}/recheck`, `admin/refunds/{id}/recheck` | Ask M-Pesa again about an unclear result |
+| `POST admin/payments/{id}/mark-failed` | Only in REVIEW, after checking the M-Pesa statement |
+| `POST admin/payouts/{id}/retry`, `admin/refunds/{id}/retry` | Only after a confirmed failure |
+
+## 3. Who can do what on a job
+
+One class, `JobAccess`, holds this table. Every job action goes through it, and a test fails the build if other code loads a job directly.
+
+| Action | Client | Job's provider | Provider being asked | Admin | Anyone else |
+|---|---|---|---|---|---|
+| View job | yes | yes | request only | yes | 404 |
+| Choose provider, pay, approve charges, confirm, review | yes | 403 | 403 | 403 | 404 |
+| Accept, decline, ask a ready-made question | 403 | 403 | yes | 403 | 404 |
+| View contact and exact address | after payment | after payment | 403 | yes | 404 |
+| View start code | yes | 403 | 403 | 403 | 404 |
+| Set off, quote, leave without quoting, send or withdraw changes, write shopping list, client not available, report request | 403 | yes | 403 | 403 | 404 |
+| Suggest a smaller size | yes | yes | 403 | 403 | 404 |
+| Answer a smaller size | if the provider suggested it | if the client suggested it | 403 | 403 | 404 |
+| Arrive, finish | 403 | yes | 403 | with reason | 404 |
+| Return visit date | yes | yes | 403 | 403 | 404 |
+| Cancel | yes | 403 | 403 | with reason | 404 |
+| Withdraw | 403 | yes | 403 | 403 | 404 |
+| No-show, more work, no parts | yes | 403 | 403 | 403 | 404 |
+| Report a problem | yes | 403 | 403 | with reason | 404 |
+| View payments and refunds | yes | 403 | 403 | yes | 404 |
+| Decide cases, retry money, freeze | 403 | 403 | 403 | yes | 404 |
+
+A provider who declined, withdrew or was replaced counts as "anyone else", except for replying to a case that names them.
+
+## 4. Database
+
+New migrations from an empty database. The old V1 to V4 files are removed. (A-25)
+
+| Table | What it holds, and what the database itself guarantees |
+|---|---|
+| `users`, `provider_applications`, `provider_files` | Accounts and checks. One account per phone number |
+| `services`, `service_sizes`, `service_questions`, `areas` | What can be booked, where, and the price ranges |
+| `provider_prices` | One price per provider and size, hour or call-out |
+| `settings`, `setting_changes` | Admin numbers with safe limits, and their history |
+| `jobs` | Status, booked time, and the saved price, rate and fees |
+| `job_invitations` | Who was asked. **One waiting per job** |
+| `job_questions` | Ready-made questions and answers |
+| `visits` | First visit and return visit. **One first visit and one return visit per accepted provider** |
+| `start_codes` | Version, wrong tries, lock. **Never the code itself** |
+| `location_checks` | Moment, distance, result, limit used |
+| `charges` | Fixed price, booked hours, call-out, labour, size change, extra hours, extra labour. **One open per job** |
+| `payment_attempts` | Each M-Pesa prompt. **One unsettled per job, one applied per charge** |
+| `payouts`, `payout_attempts`, `refunds`, `refund_attempts` | **One payout per job.** Each try has its own M-Pesa ID |
+| `mpesa_inbox` | Every M-Pesa message as received |
+| `ledger_tx`, `ledger_entries` | Every movement of money. **Sums to zero, cannot be edited** |
+| `job_events`, `admin_actions` | Who did what, when and why. Append only |
+| `client_evidence` | How we know the client was informed, for arrival and finish |
+| `cases`, `case_evidence`, `contact_attempts` | Admin queue, deadlines, decisions |
+| `contact_views`, `job_photos`, `shopping_items`, `reviews` | |
+| `refresh_tokens`, `otp_challenges`, `devices` | Login and notifications. Tokens stored as hashes |
+| `outbox`, `idempotency_keys` | Messages to send, and saved answers |
+
+```sql
+-- Two taps, or two people, can never have two live prompts for one job.
+CREATE UNIQUE INDEX one_active_payment ON payment_attempts(job_id)
+  WHERE status IN ('CREATED','PENDING','UNKNOWN','REVIEW');
+```
+
+Every change locks the job first, then its money rows. A second action sees the new status and is refused.
+
+## 5. M-Pesa (sandbox only)
+
+1. Lock the job, check the rules, save the attempt with a random secret token.
+2. Send the STK Push outside the database transaction. Use a short job reference. Today's code sends 36 characters, and the documented maximum is 12.
+3. Refused or not connected: FAILED, 503. Sent without an answer: UNKNOWN, 202. **Never an invented success.**
+4. Save M-Pesa's message, answer 200, then check token, checkout ID and amount.
+5. Ask M-Pesa with STK Query. Only that answer confirms the payment.
+6. Payment, ledger and job change together, or not at all.
+
+- STK Query gives no receipt number, so the app may show "Receipt pending".
+- Payouts use B2C with our own ID, saved before sending. Full refunds use Reversal when we have a receipt, otherwise B2C. Part refunds use B2C.
+- The nightly check compares our records with M-Pesa.
+
+*These points come from a copy of Safaricom's documents. Check them in the official portal at the start of Construction.*
+
+## 6. Interfaces and fakes
+
+| Interface | Does | Real | Fake, tests only |
+|---|---|---|---|
+| `PaymentGateway` | request payment, check payment, pay out, reverse, check transaction | Daraja sandbox | paid, refused, timeout, late, duplicate, forged |
+| `SmsSender` | send | Africa's Talking | records messages, can fail |
+
+Every result is Accepted, Rejected or **Unknown**. An error never becomes a success. A licensed payment company could later replace Daraja behind the same interface. (A-15)
+
+Keys come from environment variables. `.env.example` lists names without values.
+
+**Evidence from SMS links:** a link counts as tapped only when the page itself has opened, because phones and messaging apps can load links by themselves to show a preview.
+
+## 7. Security
+
+| Topic | Rule |
+|---|---|
+| Sessions | 15-minute access token. 30-day refresh token that changes on each use |
+| Token storage | Android: secure storage. Website: a cookie that page scripts cannot read |
+| CORS | Same domain in production, so none is needed. Otherwise an exact list, never "all" |
+| SMS codes | 5 tries, 5 minutes, 3 per hour per number, and a daily limit for the whole system |
+| Photos | Private, short-lived links, location data removed |
+| Logs | No passwords, tokens, codes, ID details or full phone numbers |
