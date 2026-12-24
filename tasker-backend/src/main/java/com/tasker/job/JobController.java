@@ -141,11 +141,6 @@ public class JobController {
         bookings.withdraw(id, person);
     }
 
-    @PostMapping("/jobs/{id}/cancel")
-    View cancel(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person) {
-        return bookings.cancel(id, person);
-    }
-
     @PostMapping("/jobs/{id}/questions")
     View ask(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid AskBody body) {
         return bookings.ask(id, person, body.questionId());

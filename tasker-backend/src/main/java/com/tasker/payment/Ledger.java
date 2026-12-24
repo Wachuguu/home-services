@@ -17,8 +17,10 @@ import java.util.UUID;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Ledger {
 
-    /** Received = refunds waiting + refunded + held. */
-    public record Balance(int received, int refundsWaiting, int refunded, int held) {}
+    /** Received = refunds waiting + refunded + held + what the provider gets. */
+    public record Balance(int received, int refundsWaiting, int refunded, int held, int providerDue) {
+        public Balance(int received, int refundsWaiting, int refunded, int held) { this(received, refundsWaiting, refunded, held, 0); }
+    }
 
     private final JdbcClient db;
     private final Clock clock;
@@ -37,6 +39,11 @@ public class Ledger {
         move(jobId, "REFUND_DECIDED", refundId, "REFUND_DUE", "HELD", amountKes);
     }
 
+    /** The money still is with us, but it belongs to the provider. */
+    public void payoutDecided(UUID jobId, UUID payoutId, int amountKes) {
+        move(jobId, "PAYOUT_DECIDED", payoutId, "PROVIDER_DUE", "HELD", amountKes);
+    }
+
     /** Only after M-Pesa confirmed it. */
     public void refundSent(UUID jobId, UUID refundId, int amountKes) {
         move(jobId, "REFUND_SENT", refundId, "MPESA", "REFUND_DUE", amountKes);
@@ -47,9 +54,10 @@ public class Ledger {
         return db.sql("SELECT coalesce(sum(amount_kes) FILTER (WHERE kind = 'PAYMENT' AND account = 'MPESA'), 0), "
                         + "-coalesce(sum(amount_kes) FILTER (WHERE account = 'REFUND_DUE'), 0), "
                         + "-coalesce(sum(amount_kes) FILTER (WHERE kind = 'REFUND_SENT' AND account = 'MPESA'), 0), "
-                        + "-coalesce(sum(amount_kes) FILTER (WHERE account = 'HELD'), 0) "
+                        + "-coalesce(sum(amount_kes) FILTER (WHERE account = 'HELD'), 0), "
+                        + "-coalesce(sum(amount_kes) FILTER (WHERE account = 'PROVIDER_DUE'), 0) "
                         + "FROM ledger_tx t JOIN ledger_entries e ON e.tx_id = t.id WHERE t.job_id = ?").param(jobId)
-                .query((row, n) -> new Balance(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4))).single();
+                .query((row, n) -> new Balance(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5))).single();
     }
 
     private void move(UUID jobId, String kind, UUID sourceId, String minus, String plus, int amountKes) {

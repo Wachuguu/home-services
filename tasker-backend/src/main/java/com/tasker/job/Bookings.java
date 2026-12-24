@@ -12,9 +12,11 @@ import com.tasker.job.JobViews.Choice;
 import com.tasker.job.JobViews.View;
 import com.tasker.model.*;
 import com.tasker.payment.Charges;
+import com.tasker.payment.Settlements;
 import com.tasker.repository.ServiceCategoryRepository;
 import com.tasker.repository.UserRepository;
 import com.tasker.security.UserPrincipal;
+import com.tasker.visit.OpenVisits;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.PrecisionModel;
@@ -54,6 +56,8 @@ public class Bookings {
     private final JobViews views;
     private final JobMessages messages;
     private final Charges charges;
+    private final Settlements settlements;
+    private final OpenVisits visits;
     private final Catalogue catalogue;
     private final Settings settings;
     private final UserRepository users;
@@ -62,12 +66,14 @@ public class Bookings {
     private final Clock clock;
     private final GeometryFactory geometry = new GeometryFactory(new PrecisionModel(), 4326);
 
-    Bookings(JobAccess access, JobViews views, JobMessages messages, Charges charges, Catalogue catalogue, Settings settings, UserRepository users,
+    Bookings(JobAccess access, JobViews views, JobMessages messages, Charges charges, Settlements settlements, OpenVisits visits, Catalogue catalogue, Settings settings, UserRepository users,
              ServiceCategoryRepository services, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
         this.messages = messages;
         this.charges = charges;
+        this.settlements = settlements;
+        this.visits = visits;
         this.catalogue = catalogue;
         this.settings = settings;
         this.users = users;
@@ -275,17 +281,26 @@ public class Bookings {
                 + " cannot take your job. Open Zeidi to choose someone else. You have not paid anything.");
     }
 
-    /** Before payment only. Stepping back from a paid job comes with refunds. */
+    /** Also from a paid job. Then the client gets everything back. */
     public void withdraw(UUID jobId, UserPrincipal person) {
         Opened opened = access.lock(jobId, person, JobStep.WITHDRAW);
-        unpaidOnly(opened.job());
         String name = firstName(opened.job().getProvider());
-        close(opened, "RELEASED");
-        access.move(opened, JobStep.WITHDRAW, JobStatus.REQUESTED);
-        messages.sms(opened.job().getClient(), name + " can no longer come. Open Zeidi to choose someone else. You have not paid anything.");
+        int back = release(opened, JobStep.WITHDRAW);
+        messages.sms(opened.job().getClient(), name + " can no longer come. " + (back == 0 ? "You have not paid anything."
+                : "KES " + thousands(back) + " goes back to the phone that paid.") + " Open Zeidi to choose someone else.");
     }
 
-    /** Before payment only. Cancelling a paid job comes with refunds. */
+    /** Takes the provider off the job, so that the client can choose someone else. @return what the client gets back */
+    public int release(Opened opened, JobStep step) {
+        UUID jobId = opened.job().getId();
+        int paid = settlements.held(jobId);
+        settlements.refund(jobId, paid, step.name());
+        close(opened, "RELEASED");
+        access.move(opened, step, JobStatus.REQUESTED);
+        return paid;
+    }
+
+    /** Before payment only. For a paid job see Cancellations. */
     public View cancel(UUID jobId, UserPrincipal person) {
         Opened opened = access.lock(jobId, person);
         Job job = opened.job();
@@ -296,14 +311,20 @@ public class Bookings {
             throw new org.springframework.security.access.AccessDeniedException("Admins cancel with a reason, elsewhere");
         }
         access.check(opened, JobStep.CANCEL);
+        endUnpaid(opened);
+        return views.view(opened);
+    }
+
+    public void endUnpaid(Opened opened) {
+        Job job = opened.job();
+        UUID jobId = job.getId();
         unpaidOnly(job);
         User provider = job.getProvider() != null ? job.getProvider() : waiting(jobId).flatMap(users::findById).orElse(null);
         close(opened, job.getProvider() != null ? "RELEASED" : "WITHDRAWN");
         access.move(opened, JobStep.CANCEL, JobStatus.CANCELLED);
         if (provider != null) {
-            messages.push(provider, jobId, "Request cancelled", "The client cancelled the " + job.getService().getName() + " request.");
+            messages.push(provider, jobId, "Request cancelled", "The " + job.getService().getName() + " request was cancelled.");
         }
-        return views.view(opened);
     }
 
     // ---- ready-made questions
@@ -376,6 +397,7 @@ public class Bookings {
         // An open question belonged to that provider.
         db.sql("DELETE FROM job_questions WHERE job_id = ? AND answer IS NULL").param(job.getId()).update();
         charges.close(job.getId());
+        visits.close(job.getId());
         job.setProvider(null);
         job.setUnitPriceKes(null);
         job.setPriceKes(null);

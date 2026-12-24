@@ -103,7 +103,7 @@ class JobOwnershipTest extends IntegrationTest {
             "owner,  POST,   jobs/{id}/cancel,              ACCEPTED,  200",
             // Paid jobs wait for the refund rules, so no money can be lost by leaving early.
             "owner,  POST,   jobs/{id}/cancel,              BOOKED,    409",
-            "worker, POST,   jobs/{id}/withdraw,            BOOKED,    409"})
+            "worker, POST,   jobs/{id}/withdraw,            BOOKED,    204"})
     void eachRoleCanDoItsOwnPartOnly(String who, HttpMethod method, String path, String status, int expected) throws Exception {
         job = testJob(status, owner, worker);
         UUID user = switch (who) {

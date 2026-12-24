@@ -20,11 +20,13 @@ public class OpenVisits {
     public record Visit(UUID id, UUID jobId, int codeVersion, int wrongTries, Instant setOffAt) {}
 
     private final ServerKey key;
+    private final CaseQueue cases;
     private final JdbcClient db;
     private final Clock clock;
 
-    OpenVisits(ServerKey key, JdbcClient db, Clock clock) {
+    OpenVisits(ServerKey key, CaseQueue cases, JdbcClient db, Clock clock) {
         this.key = key;
+        this.cases = cases;
         this.db = db;
         this.clock = clock;
     }
@@ -60,6 +62,13 @@ public class OpenVisits {
 
     void arrived(Visit visit, boolean byAdmin) {
         db.sql("UPDATE visits SET arrived_at = ?, started_by_admin = ? WHERE id = ?").params(now(), byAdmin, visit.id()).update();
+        cases.drop(visit.jobId());
+    }
+
+    /** It will not happen. The code stops working, and there is nothing left to decide about it. */
+    public void close(UUID jobId) {
+        db.sql("UPDATE visits SET closed_at = ? WHERE job_id = ? AND arrived_at IS NULL AND closed_at IS NULL").params(now(), jobId).update();
+        cases.drop(jobId);
     }
 
     private Timestamp now() {

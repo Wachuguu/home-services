@@ -25,6 +25,7 @@ abstract class VisitTestBase extends IntegrationTest {
 
     @Autowired PaymentChecks checks;
     @Autowired Ledger ledger;
+    @Autowired VisitDeadlines deadlines;
 
     String amina, mary, admin;
     UUID aminaId, maryId, adminId, job;

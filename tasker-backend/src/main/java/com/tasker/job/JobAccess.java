@@ -80,6 +80,11 @@ public class JobAccess {
         return opened;
     }
 
+    /** For an admin's decision, also when it happens later. The caller made sure that this is an admin. */
+    public Opened lockForAdmin(UUID jobId, UUID adminId) {
+        return new Opened(jobs.findAndLockById(jobId).orElseThrow(() -> notFound(jobId)), Role.ADMIN, adminId);
+    }
+
     /** For deadlines and confirmed payments, where no person is asking. */
     public Opened lockForSystem(UUID jobId) {
         return new Opened(jobs.findAndLockById(jobId).orElseThrow(() -> notFound(jobId)), Role.SYSTEM, null);

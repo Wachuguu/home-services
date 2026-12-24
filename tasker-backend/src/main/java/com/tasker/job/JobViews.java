@@ -38,10 +38,11 @@ public class JobViews {
                        Set<JobStep> steps, List<UUID> photos, Visit visit, Instant createdAt) {}
     /**
      * The latest visit of a paid job. Never contains the code.
+     * @param noShowFrom      when the client can report that nobody came
      * @param codeLocked      too many wrong codes, so an admin must make a new one
      * @param needsPhoto      for the provider: the phone gave no location at the door
      */
-    public record Visit(Instant setOffFrom, Instant setOffAt, Instant arrivedAt, boolean codeLocked, boolean needsPhoto) {}
+    public record Visit(Instant setOffFrom, Instant noShowFrom, Instant setOffAt, Instant arrivedAt, boolean codeLocked, boolean needsPhoto) {}
     public record Answer(String question, String answer) {}
     public record Person(UUID id, String name) {}
     public record Provider(UUID id, String name, String photoUrl, BigDecimal rating, int reviews) {}
@@ -102,6 +103,7 @@ public class JobViews {
     private Visit visit(Job job, Role role) {
         return db.sql("SELECT set_off_at, arrived_at, wrong_tries FROM visits WHERE job_id = ? AND closed_at IS NULL ORDER BY created_at DESC LIMIT 1")
                 .param(job.getId()).query((row, n) -> new Visit(job.getStartsAt().minus(Duration.ofMinutes(settings.get("set_off_before_minutes"))),
+                        job.getStartsAt().plus(Duration.ofMinutes(settings.get("no_show_after_minutes"))),
                         instant(row.getTimestamp(1)), instant(row.getTimestamp(2)), row.getInt(3) >= settings.get("wrong_start_codes"),
                         role == Role.PROVIDER && photos.needsWorkArea(job))).optional().orElse(null);
     }
@@ -151,6 +153,12 @@ public class JobViews {
         }
         if (visit != null && clock.instant().isBefore(visit.setOffFrom())) {
             steps.remove(JobStep.SET_OFF);
+        }
+        if (visit != null && clock.instant().isBefore(visit.noShowFrom())) {
+            steps.remove(JobStep.NO_SHOW);
+        }
+        if (job.getStatus() == JobStatus.IN_PROGRESS) {
+            steps.remove(JobStep.CANCEL); // only after "Size is different"
         }
         return steps;
     }
