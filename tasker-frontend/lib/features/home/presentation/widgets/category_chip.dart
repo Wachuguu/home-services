@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../categories/domain/models/service_category.dart';
 
+/// A small shortcut to one service.
 class CategoryChip extends StatelessWidget {
   final ServiceCategory category;
   final VoidCallback onTap;

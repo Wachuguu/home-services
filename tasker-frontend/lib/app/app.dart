@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
+/// The whole app: its name, look and pages.
 class HomeServicesApp extends ConsumerWidget {
   const HomeServicesApp({super.key});
 

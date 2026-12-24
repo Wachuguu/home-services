@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/utils/kenya_time.dart';
+import '../../../../core/utils/money.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
+import '../../../../shared/widgets/try_again.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 import '../../../auth/presentation/widgets/auth_text_field.dart';
 import '../../../auth/presentation/widgets/gradient_button.dart';
-import '../../../jobs/presentation/screens/job_detail_screen.dart';
-import '../controllers/payment_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../jobs/presentation/controllers/job_controller.dart';
+import '../../data/datasources/payment_remote_ds.dart';
 import '../widgets/mpesa_prompt_dialog.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
@@ -19,51 +24,27 @@ class PaymentScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
-  final _phoneController = TextEditingController(text: '254700000000');
+  late final _phoneController = TextEditingController(text: ref.read(authControllerProvider).value?.phoneNumber);
   bool _isProcessing = false;
 
-  Future<void> _pay(double amount) async {
-    final phone = _phoneController.text.trim();
-    if (phone.isEmpty || phone.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Enter a valid phone number'),
-            backgroundColor: AppColors.error),
-      );
-      return;
-    }
-
+  /// A refusal is shown as a refusal. Only a sent prompt says "Check your phone".
+  Future<void> _pay(int amount) async {
     setState(() => _isProcessing = true);
-
     try {
-      await ref
-          .read(paymentControllerProvider.notifier)
-          .initiatePayment(widget.jobId, phone, amount);
-
+      await ref.read(paymentRemoteDsProvider).askForPayment(widget.jobId, _phoneController.text.trim());
+      if (!mounted) return;
+      await showModalBottomSheet(
+        context: context,
+        isDismissible: false,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => MpesaPromptDialog(amount: amount),
+      );
+      ref.invalidate(jobProvider(widget.jobId));
+      if (mounted) context.pop();
+    } on ApiError catch (e) {
+      if (mounted) showMessage(context, e.fields.values.firstOrNull ?? e.message);
+    } finally {
       if (mounted) setState(() => _isProcessing = false);
-
-      if (mounted) {
-        // Show M-Pesa prompt dialog and wait for it to close
-        await showModalBottomSheet(
-          context: context,
-          isDismissible: false,
-          backgroundColor: Colors.transparent,
-          builder: (ctx) => MpesaPromptDialog(amount: amount),
-        );
-
-        // After dialog closes, refresh job detail and go back
-        ref.invalidate(jobDetailProvider(widget.jobId));
-        if (mounted) context.pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Payment failed: $e'),
-              backgroundColor: AppColors.error),
-        );
-      }
     }
   }
 
@@ -75,18 +56,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final jobAsync = ref.watch(jobDetailProvider(widget.jobId));
+    final jobAsync = ref.watch(jobProvider(widget.jobId));
 
     return AppScaffold(
       appBar: const GradientAppBar(title: 'Payment'),
       body: jobAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child:
-              Text('$e', style: const TextStyle(color: AppColors.error)),
-        ),
+        error: (e, _) => TryAgain(error: e, onRetry: () => ref.invalidate(jobProvider(widget.jobId))),
         data: (job) {
-          final amount = job.estimatedCost;
+          final amount = job.priceKes;
+          if (amount == null || !job.steps.contains('PAY')) {
+            return const Center(child: Text('There is nothing to pay for this job now.'));
+          }
           return SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -107,7 +88,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           style: const TextStyle(
                               fontWeight: FontWeight.w600, fontSize: 16)),
                       const SizedBox(height: 4),
-                      Text(job.categoryName,
+                      Text(kenyaTime(job.startsAt),
                           style: const TextStyle(
                               color: AppColors.textMuted, fontSize: 13)),
                     ],
@@ -130,7 +111,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           style: TextStyle(color: AppColors.textMuted)),
                       const SizedBox(height: 8),
                       Text(
-                        'KES ${amount.toStringAsFixed(0)}',
+                        kes(amount),
                         style: const TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.bold,
@@ -153,7 +134,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
                 // Pay button
                 GradientButton(
-                  text: 'Pay via M-Pesa',
+                  text: 'Pay ${kes(amount)}',
                   gradient: const LinearGradient(
                       colors: [AppColors.mPesaGreen, Color(0xFF007A3B)]),
                   isLoading: _isProcessing,

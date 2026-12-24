@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A client, provider or admin. Phone numbers are stored as +254..., one account per number. */
 @Entity
 @Table(name = "users")
 @Getter

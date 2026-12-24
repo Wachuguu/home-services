@@ -28,7 +28,7 @@ String? _wanted(Uri page) {
   return from != null && from.startsWith('/') && !from.startsWith('//') ? from : null;
 }
 
-/// Moves by itself when someone logs in or out.
+/// Every page and its address. Moves by itself when someone logs in or out.
 final routerProvider = Provider<GoRouter>((ref) {
   final navigator = GlobalKey<NavigatorState>();
   final changed = ValueNotifier(0);
@@ -92,11 +92,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const JobListScreen(),
       ),
       GoRoute(
-        path: '/providers/nearby/:categoryId',
-        builder: (context, state) => ProviderMatchScreen(
-          categoryId: state.pathParameters['categoryId']!,
-          jobId: state.uri.queryParameters['jobId'] ?? (state.extra as String?),
-        ),
+        path: '/jobs/:jobId/providers',
+        builder: (context, state) => ProviderMatchScreen(jobId: state.pathParameters['jobId']!),
       ),
       GoRoute(
         path: '/payment/:jobId',

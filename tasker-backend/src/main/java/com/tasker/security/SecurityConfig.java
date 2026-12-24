@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+/** Which addresses are open to everyone, and that all others need a login. Everything not listed here is closed. */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

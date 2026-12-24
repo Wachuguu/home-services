@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 
+/// Says that a list is empty, with one thing to do next.
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
   final String message;

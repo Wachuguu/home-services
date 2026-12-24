@@ -12,6 +12,7 @@ import '../../../../shared/widgets/shimmer_loading_widget.dart';
 
 import '../../../../shared/widgets/dynamic_background.dart';
 
+/// Where a client starts: services, own jobs and profile.
 class ClientHomeScreen extends ConsumerStatefulWidget {
   const ClientHomeScreen({super.key});
 

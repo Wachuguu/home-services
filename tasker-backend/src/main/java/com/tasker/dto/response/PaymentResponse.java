@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A payment as the client and admin see it. PENDING means "waiting for M-Pesa", never "paid". */
 public record PaymentResponse(
         UUID id,
         UUID jobId,

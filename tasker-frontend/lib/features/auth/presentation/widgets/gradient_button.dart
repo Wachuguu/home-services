@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 
+/// The main button of a screen. It shows a circle and ignores taps while something is loading.
 class GradientButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;

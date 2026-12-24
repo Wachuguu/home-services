@@ -1,67 +1,80 @@
+/// A job as this person may see it. The server leaves out what they may not see yet,
+/// so an empty [estate] means "after payment", not "unknown".
 class Job {
   final String id;
-  final String clientId;
-  final String clientName;
-  final String? providerId;
-  final String? providerName;
-  final String categoryId;
-  final String categoryName;
-  final String title;
-  final String description;
   final String status;
-  final double latitude;
-  final double longitude;
-  final String address;
-  final double estimatedCost;
-  final double? finalCost;
-  final DateTime? scheduledAt;
-  final DateTime? startedAt;
-  final DateTime? completedAt;
-  final DateTime createdAt;
+  final String service;
+  final String pricingType;
+  final String? size;
+  final int? hours;
+  final DateTime startsAt;
+  final String description;
+  final String area;
+  final String? estate;
+  final String? landmark;
+  final int? distanceKm;
+  final String? clientName;
+  final String? providerName;
 
-  Job({
-    required this.id,
-    required this.clientId,
-    required this.clientName,
-    this.providerId,
-    this.providerName,
-    required this.categoryId,
-    required this.categoryName,
-    required this.title,
-    required this.description,
-    required this.status,
-    required this.latitude,
-    required this.longitude,
-    required this.address,
-    required this.estimatedCost,
-    this.finalCost,
-    this.scheduledAt,
-    this.startedAt,
-    this.completedAt,
-    required this.createdAt,
-  });
+  /// The whole price, or the call-out fee on a quote job. Empty until a provider is chosen.
+  final int? priceKes;
 
-  factory Job.fromJson(Map<String, dynamic> json) {
-    return Job(
-      id: json['id'] ?? '',
-      clientId: json['clientId'] ?? '',
-      clientName: json['clientName'] ?? '',
-      providerId: json['providerId'],
-      providerName: json['providerName'],
-      categoryId: json['categoryId']?.toString() ?? '',
-      categoryName: json['categoryName'] ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
-      status: json['status'] ?? 'REQUESTED',
-      latitude: (json['latitude'] ?? 0).toDouble(),
-      longitude: (json['longitude'] ?? 0).toDouble(),
-      address: json['address'] ?? '',
-      estimatedCost: (json['estimatedCost'] ?? 0).toDouble(),
-      finalCost: json['finalCost']?.toDouble(),
-      scheduledAt: json['scheduledAt'] != null ? DateTime.parse(json['scheduledAt']) : null,
-      startedAt: json['startedAt'] != null ? DateTime.parse(json['startedAt']) : null,
-      completedAt: json['completedAt'] != null ? DateTime.parse(json['completedAt']) : null,
-      createdAt: DateTime.parse(json['createdAt'] ?? DateTime.now().toIso8601String()),
-    );
-  }
+  /// What the provider receives after our commission. Only the provider sees it.
+  final int? youGetKes;
+
+  /// The provider who is deciding now, and until when.
+  final String? askedName;
+  final DateTime? answerBy;
+  final DateTime? payBy;
+
+  final List<({String question, String answer})> answers;
+  final List<JobQuestion> questions;
+  final List<JobQuestion> canAsk;
+
+  /// What this person can do now. The server decides, so the app never guesses from the status.
+  final Set<String> steps;
+
+  Job.fromJson(Map<String, dynamic> json)
+      : id = json['id'],
+        status = json['status'],
+        service = json['service'] ?? '',
+        pricingType = json['pricingType'] ?? 'FIXED',
+        size = json['size'],
+        hours = json['hours'],
+        startsAt = DateTime.parse(json['startsAt']),
+        description = json['description'] ?? '',
+        area = json['area'] ?? '',
+        estate = json['estate'],
+        landmark = json['landmark'],
+        distanceKm = json['distanceKm'],
+        clientName = json['client']?['name'],
+        providerName = json['provider']?['name'],
+        priceKes = json['priceKes'],
+        youGetKes = json['youGetKes'],
+        askedName = json['invitation']?['providerName'],
+        answerBy = _time(json['invitation']?['answerBy']),
+        payBy = _time(json['payBy']),
+        answers = [for (final a in json['answers'] ?? []) (question: a['question'] as String, answer: a['answer'] as String)],
+        questions = [for (final q in json['questions'] ?? []) JobQuestion.fromJson(q)],
+        canAsk = [for (final q in json['canAsk'] ?? []) JobQuestion.fromJson(q)],
+        steps = {...List<String>.from(json['steps'] ?? [])};
+
+  /// For example "House cleaning, 1 bedroom" or "Cleaning help, 4 hours".
+  String get title => [service, if (size != null) size, if (hours != null) '$hours hours'].join(', ');
+
+  static DateTime? _time(Object? text) => text == null ? null : DateTime.parse(text as String);
+}
+
+/// A ready-made question. [answer] is empty while the client has not answered.
+class JobQuestion {
+  final String id;
+  final String text;
+  final List<String> choices;
+  final String? answer;
+
+  JobQuestion.fromJson(Map<String, dynamic> json)
+      : id = '${json['id']}',
+        text = json['question'] ?? json['text'] ?? '',
+        choices = List<String>.from(json['choices'] ?? []),
+        answer = json['answer'];
 }

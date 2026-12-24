@@ -12,6 +12,7 @@ import jakarta.annotation.PostConstruct;
 import java.io.FileInputStream;
 import java.io.InputStream;
 
+/** Push notifications. Optional: without a key file the server runs normally and only push messages are skipped. */
 @Configuration
 public class FirebaseConfig {
     

@@ -6,6 +6,7 @@ import com.tasker.model.UserRole;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/** A person's own profile. It never holds the password hash or other secrets. */
 public record UserResponse(
         UUID id,
         String email,

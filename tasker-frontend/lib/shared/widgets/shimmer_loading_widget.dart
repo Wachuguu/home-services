@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 
+/// A grey block that shows where content will appear.
 class ShimmerLoadingWidget extends StatefulWidget {
   final double width;
   final double height;

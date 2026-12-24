@@ -251,7 +251,7 @@ public class Bookings {
         job.setPayBy(payBy.isBefore(job.getStartsAt()) ? payBy : job.getStartsAt());
         access.move(opened, JobStep.ACCEPT, JobStatus.ACCEPTED);
         messages.sms(job.getClient(), firstName(provider) + " accepted your request. Pay KES " + thousands(job.getPriceKes())
-                + " in Zeidi within " + Math.max(1, Duration.between(clock.instant(), job.getPayBy()).toMinutes()) + " minutes to book.");
+                + " in Zeidi within " + Math.ceilDiv(Duration.between(clock.instant(), job.getPayBy()).toSeconds(), 60) + " minutes to book.");
         return views.view(new Opened(job, Role.PROVIDER, person.getId()));
     }
 

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/** Reads and changes a person's own profile. */
 @Service
 public class UserService {
 

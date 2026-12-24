@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/money.dart';
 import '../../../auth/presentation/widgets/gradient_button.dart';
 import '../../domain/models/provider_match.dart';
 
+/// One provider to choose from: the full price, rating and rough distance.
 class ProviderMatchCard extends StatelessWidget {
   final ProviderMatch provider;
-  final VoidCallback onSelect;
-  final bool isLoading;
 
-  const ProviderMatchCard({
-    super.key,
-    required this.provider,
-    required this.onSelect,
-    this.isLoading = false,
-  });
+  /// "Price", or "Call-out fee" on a quote job, where the final price is not known yet (A-08).
+  final String priceLabel;
+  final bool isLoading;
+  final VoidCallback onSelect;
+
+  const ProviderMatchCard(
+      {super.key, required this.provider, required this.priceLabel, required this.isLoading, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
+    final rating = provider.reviews == 0
+        ? 'New, no ratings yet'
+        : '${provider.rating.toStringAsFixed(1)} stars, ${provider.reviews} ${provider.reviews == 1 ? 'review' : 'reviews'}';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -25,101 +29,24 @@ class ProviderMatchCard extends StatelessWidget {
         border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: AppColors.backgroundElevated,
-                backgroundImage: provider.profileImageUrl != null &&
-                        provider.profileImageUrl!.isNotEmpty
-                    ? NetworkImage(provider.profileImageUrl!)
-                    : null,
-                child: provider.profileImageUrl == null ||
-                        provider.profileImageUrl!.isEmpty
-                    ? Text(
-                        provider.fullName.isNotEmpty
-                            ? provider.fullName[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryBlueLight,
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            provider.fullName,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        // Only checked providers are ever listed.
-                        const SizedBox(width: 4),
-                        const Icon(Icons.verified,
-                            color: AppColors.primaryBlueLight, size: 16),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.star,
-                            color: AppColors.warning, size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${provider.rating.toStringAsFixed(1)} (${provider.totalReviews} reviews)',
-                          style: const TextStyle(
-                              color: AppColors.textMuted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${provider.distanceKm.toStringAsFixed(1)} km',
-                    style: const TextStyle(
-                        color: AppColors.primaryBlueLight,
-                        fontWeight: FontWeight.bold),
-                  ),
-                  const Text('away',
-                      style:
-                          TextStyle(color: AppColors.textMuted, fontSize: 10)),
-                ],
-              ),
+              Expanded(child: Text(provider.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(priceLabel, style: const TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+                Text(kes(provider.priceKes), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              ]),
             ],
           ),
-          if (provider.priceKes != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              'From KES ${provider.priceKes}',
-              style: const TextStyle(
-                color: AppColors.success,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ],
+          const SizedBox(height: 8),
+          Text(rating, style: const TextStyle(color: AppColors.textSecondary)),
+          // Only checked providers are ever listed.
+          Text(['ID checked', if (provider.distanceKm != null) 'about ${provider.distanceKm} km away'].join(', '),
+              style: const TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 16),
-          GradientButton(
-            text: 'Select Provider',
-            isLoading: isLoading,
-            onPressed: onSelect,
-          ),
+          GradientButton(text: 'Ask ${provider.name}', isLoading: isLoading, onPressed: onSelect),
         ],
       ),
     );

@@ -8,6 +8,7 @@ import '../../../../core/network/api_error.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/gradient_button.dart';
 
+/// Sign-up. No SMS code here: clients confirm their phone once, at the first booking.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 

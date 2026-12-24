@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../domain/models/service_category.dart';
 
+/// One service with today's lowest real price. It says so when nobody offers it.
 class CategoryCard extends StatelessWidget {
   final ServiceCategory category;
 

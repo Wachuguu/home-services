@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/** Counts for the admin's first screen. Only admins reach /admin (see SecurityConfig). */
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {

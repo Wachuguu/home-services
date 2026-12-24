@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+/** Asks for a payment and shows it. The server decides the amount. Group 4 of docs/PLAN.md replaces this with charges and refunds. */
 @RestController
 @RequestMapping("/api/v1/payments")
 public class PaymentController {

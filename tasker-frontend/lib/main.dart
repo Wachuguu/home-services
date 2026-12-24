@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'app/app.dart';
 
+/// The app starts here.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   

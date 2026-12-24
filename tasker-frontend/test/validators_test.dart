@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/core/utils/validators.dart';
 
+/// What the sign-up form accepts.
 void main() {
   test('every common way to write a Kenyan mobile number gives the same number', () {
     for (final typed in ['0712345678', '712345678', '254712345678', '+254 712 345 678', '0712-345-678']) {

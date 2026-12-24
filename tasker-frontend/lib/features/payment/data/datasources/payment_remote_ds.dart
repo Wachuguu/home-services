@@ -1,29 +1,23 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/constants/api_endpoints.dart';
-import '../../domain/models/payment.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/network/dio_client.dart';
 
-final paymentRemoteDsProvider = Provider<PaymentRemoteDs>((ref) {
-  return PaymentRemoteDs(ref.watch(dioClientProvider));
-});
+final paymentRemoteDsProvider = Provider<PaymentRemoteDs>((ref) => PaymentRemoteDs(ref.watch(dioClientProvider)));
 
 class PaymentRemoteDs {
-  final Dio _dio;
-
   PaymentRemoteDs(this._dio);
 
-  Future<Payment> initiatePayment(String jobId, String phoneNumber, double amount) async {
-    final response = await _dio.post(ApiEndpoints.initiatePayment, data: {
-      'jobId': jobId,
-      'phoneNumber': phoneNumber,
-      'amount': amount,
-    });
-    return Payment.fromJson(response.data);
-  }
+  final Dio _dio;
 
-  Future<Payment> getPaymentByJobId(String jobId) async {
-    final response = await _dio.get(ApiEndpoints.paymentByJobId(jobId));
-    return Payment.fromJson(response.data);
+  /// Asks M-Pesa to send a prompt to this phone. No amount: the server knows the agreed price.
+  /// Success means "the prompt was sent", never "paid".
+  Future<void> askForPayment(String jobId, String phoneNumber) async {
+    try {
+      await _dio.post(ApiEndpoints.initiatePayment, data: {'jobId': jobId, 'phoneNumber': phoneNumber});
+    } on DioException catch (e) {
+      throw ApiError.from(e);
+    }
   }
 }

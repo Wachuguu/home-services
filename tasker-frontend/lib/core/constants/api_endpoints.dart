@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+/// Every address the app uses on the server (docs/API.md).
 class ApiEndpoints {
   static String get baseUrl {
     const envUrl = String.fromEnvironment('API_BASE_URL');
@@ -31,16 +32,14 @@ class ApiEndpoints {
   static const String categories = 'services';
   
   static const String jobs = 'jobs';
-  static const String myJobs = 'jobs/my-jobs';
-  
   static String jobById(String id) => 'jobs/$id';
-  static String matchProvider(String id) => 'jobs/$id/match';
-  static String startJob(String id) => 'jobs/$id/start';
-  static String completeJob(String id) => 'jobs/$id/complete';
-  static String cancelJob(String id) => 'jobs/$id/cancel';
-  
-  static const String nearbyProviders = 'providers/nearby';
-  
+  static String jobAction(String id, String action) => 'jobs/$id/$action';
+  static String providers(String id) => 'jobs/$id/providers';
+  static String invitations(String id) => 'jobs/$id/invitations';
+  static String questions(String id) => 'jobs/$id/questions';
+  static const String requests = 'me/requests';
+  static const String availability = 'me/availability';
+  static const String areas = 'areas';
+
   static const String initiatePayment = 'payments/initiate';
-  static String paymentByJobId(String jobId) => 'payments/$jobId';
 }

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+typedef ServiceSize = ({int id, String name});
+typedef ServiceQuestion = ({int id, String text, List<String> choices});
+
+/// A service clients can book now.
 class ServiceCategory {
   final String id;
   final String name;
@@ -9,12 +13,22 @@ class ServiceCategory {
   /// The lowest price today. Empty when nobody offers this service.
   final int? fromKes;
 
+  /// FIXED by size, HOURLY, or QUOTE after a look (docs/DECISIONS.md, A-19).
+  final String pricingType;
+  final List<ServiceSize> sizes;
+
+  /// What this service needs to know before booking.
+  final List<ServiceQuestion> questions;
+
   ServiceCategory({
     required this.id,
     required this.name,
     required this.description,
     required this.iconName,
     this.fromKes,
+    this.pricingType = 'FIXED',
+    this.sizes = const [],
+    this.questions = const [],
   });
 
   factory ServiceCategory.fromJson(Map<String, dynamic> json) {
@@ -24,6 +38,12 @@ class ServiceCategory {
       description: json['description'] ?? '',
       iconName: json['iconName'] ?? '',
       fromKes: (json['fromKes'] as num?)?.toInt(),
+      pricingType: json['pricingType'] ?? 'FIXED',
+      sizes: [for (final size in json['sizes'] ?? []) (id: size['id'] as int, name: size['name'] as String)],
+      questions: [
+        for (final q in json['questions'] ?? [])
+          (id: q['id'] as int, text: q['text'] as String, choices: List<String>.from(q['choices'] ?? []))
+      ],
     );
   }
 

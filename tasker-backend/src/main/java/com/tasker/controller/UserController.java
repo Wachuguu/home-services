@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/** The logged-in person's own profile, home location and push address. */
 @RestController
 @RequestMapping("/api/v1/me")
 public class UserController {

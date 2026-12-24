@@ -8,6 +8,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A client's rating after a completed job. One per job. The screens and rules come in a later group. */
 @Entity
 @Table(name = "reviews")
 @Getter

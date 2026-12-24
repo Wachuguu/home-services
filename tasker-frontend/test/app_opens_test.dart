@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/app.dart';
 import 'package:tasker_frontend/core/config/brand.dart';
 
+/// The app opens and shows the login screen.
 void main() {
   testWidgets('a person who is not logged in reaches the login screen', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});

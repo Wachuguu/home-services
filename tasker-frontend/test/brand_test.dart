@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/apply_brand.dart';
 
+/// The name in brand.dart is the name everywhere: Android, iOS, the website and the server.
 void main() {
   places.forEach((path, changes) {
     test('$path shows the name from brand.dart', () {

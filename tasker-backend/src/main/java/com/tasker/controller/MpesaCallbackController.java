@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/** Where M-Pesa sends its results. Group 4 of docs/PLAN.md replaces this with the design in docs/API.md, section 5. */
 @RestController
 @RequestMapping("/api/v1/mpesa")
 public class MpesaCallbackController {

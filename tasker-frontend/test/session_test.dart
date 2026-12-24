@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -11,9 +9,6 @@ import 'support/fake_server.dart';
 
 /// ACC-02: the login stays out of the way.
 void main() {
-  final amina = jsonEncode({'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': 'CLIENT'});
-  void savedLogin() =>
-      FlutterSecureStorage.setMockInitialValues({'refresh_token': 'refresh-1', 'user': amina, 'device_id': 'd1'});
   Future<String?> stored(String key) => const FlutterSecureStorage().read(key: key);
 
   testWidgets('bug 1: opening without signal keeps the login', (tester) async {
@@ -59,12 +54,9 @@ void main() {
     final app = await openApp(tester, server);
     app.read(routerProvider).push('/jobs/create/1');
     await wait(tester);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Task Title'), 'Clean two rooms');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), 'And the kitchen');
 
     server.sessionEnded = true;
-    await tester.tap(find.text('Find Providers'));
-    await wait(tester);
+    await fillBooking(tester);
     expect(find.text('Log In'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '0711000001');
@@ -72,8 +64,8 @@ void main() {
     await tester.tap(find.text('Log In'));
     await wait(tester);
     expect(find.text('Log In'), findsNothing);
-    expect(find.text('Clean two rooms'), findsOneWidget);
-    expect(find.text('And the kitchen'), findsOneWidget);
+    expect(find.text('Olekasasi'), findsOneWidget);
+    expect(find.text('Blue gate'), findsOneWidget);
   });
 
   testWidgets('many requests at once renew only once, and all succeed', (tester) async {
@@ -109,10 +101,7 @@ void main() {
     final app = await openApp(tester, server);
     app.read(routerProvider).push('/jobs/create/1');
     await wait(tester);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Task Title'), 'Clean two rooms');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), 'And the kitchen');
-    await tester.tap(find.text('Find Providers'));
-    await wait(tester);
+    await fillBooking(tester);
 
     await tester.enterText(find.widgetWithText(TextField, 'Code'), '000000');
     await tester.tap(find.text('Continue'));
@@ -122,7 +111,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await wait(tester);
     expect(server.to('me/phone/code'), hasLength(1));
-    expect(server.to('jobs').last.data['title'], 'Clean two rooms');
+    expect(server.requests.lastWhere((r) => r.method == 'POST' && r.path == 'jobs').data['estate'], 'Olekasasi');
     expect(server.phoneVerified, isTrue);
     expect(find.text('Continue'), findsNothing);
   });
@@ -170,6 +159,6 @@ void main() {
     await wait(tester, steps: 5);
     await tester.tap(find.text('Register'));
     await wait(tester);
-    expect(find.widgetWithText(TextFormField, 'Task Title'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Estate'), findsOneWidget);
   });
 }

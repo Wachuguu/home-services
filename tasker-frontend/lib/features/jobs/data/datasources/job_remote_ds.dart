@@ -1,72 +1,62 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../domain/models/job.dart';
 import '../../domain/models/provider_match.dart';
 
-final jobRemoteDsProvider = Provider<JobRemoteDs>((ref) {
-  return JobRemoteDs(ref.watch(dioClientProvider));
-});
+final jobRemoteDsProvider = Provider<JobRemoteDs>((ref) => JobRemoteDs(ref.watch(dioClientProvider)));
 
+/// Everything the app asks the server about jobs. Every failure is an [ApiError] with words for people.
 class JobRemoteDs {
-  final Dio _dio;
-
   JobRemoteDs(this._dio);
 
-  Future<Job> createJob(Map<String, dynamic> data) async {
-    final response = await _dio.post(ApiEndpoints.jobs, data: data);
-    return Job.fromJson(response.data);
-  }
+  final Dio _dio;
 
-  Future<Job> getJob(String id) async {
-    final response = await _dio.get(ApiEndpoints.jobById(id));
-    return Job.fromJson(response.data);
-  }
+  /// The same [key] never makes a second job, so a retry after a lost answer is safe.
+  Future<Job> request(Map<String, dynamic> body, String key) => _job('POST', ApiEndpoints.jobs, body: body, key: key);
 
-  Future<List<Job>> getMyJobs() async {
-    final response = await _dio.get(ApiEndpoints.myJobs);
-    return (response.data as List).map((e) => Job.fromJson(e)).toList();
-  }
+  Future<Job> job(String id) => _job('GET', ApiEndpoints.jobById(id));
 
-  Future<Job> matchProvider(String jobId, String providerId) async {
-    final response = await _dio.post(ApiEndpoints.matchProvider(jobId), data: {'providerId': providerId});
-    return Job.fromJson(response.data);
-  }
+  Future<List<Job>> mine() => _list(ApiEndpoints.jobs, Job.fromJson);
 
-  Future<Job> startJob(String jobId) async {
-    final response = await _dio.put(ApiEndpoints.startJob(jobId));
-    return Job.fromJson(response.data);
-  }
+  /// Requests waiting for this provider's answer.
+  Future<List<Job>> requests() => _list(ApiEndpoints.requests, Job.fromJson);
 
-  Future<Job> completeJob(String jobId) async {
-    final response = await _dio.put(ApiEndpoints.completeJob(jobId));
-    return Job.fromJson(response.data);
-  }
+  Future<List<ProviderMatch>> providers(String id) => _list(ApiEndpoints.providers(id), ProviderMatch.fromJson);
 
-  Future<Job> cancelJob(String jobId) async {
-    final response = await _dio.put(ApiEndpoints.cancelJob(jobId));
-    return Job.fromJson(response.data);
-  }
+  /// [shownPrice] is what the client saw. The server refuses if it changed.
+  Future<Job> choose(String id, String providerId, int shownPrice) =>
+      _job('POST', ApiEndpoints.invitations(id), body: {'providerId': providerId, 'shownPrice': shownPrice});
 
-  Future<Job> updateJobStatus(String jobId, String action) async {
-    switch (action) {
-      case 'start':
-        return startJob(jobId);
-      case 'complete':
-        return completeJob(jobId);
-      case 'cancel':
-        return cancelJob(jobId);
-      default:
-        throw ArgumentError('Unknown job action: $action');
+  Future<void> takeRequestBack(String id) => _call('DELETE', '${ApiEndpoints.invitations(id)}/current');
+
+  /// One of accept, decline, withdraw or cancel.
+  Future<void> act(String id, String action) => _call('POST', ApiEndpoints.jobAction(id, action));
+
+  Future<void> ask(String id, String questionId) =>
+      _call('POST', ApiEndpoints.questions(id), body: {'questionId': int.parse(questionId)});
+
+  Future<void> answer(String id, String questionId, String answer) =>
+      _call('POST', '${ApiEndpoints.questions(id)}/$questionId/answer', body: {'answer': answer});
+
+  /// Areas we serve, for clients whose phone gives no location.
+  Future<List<({int id, String name})>> areas() =>
+      _list(ApiEndpoints.areas, (json) => (id: json['id'] as int, name: json['name'] as String));
+
+  Future<Job> _job(String method, String path, {Object? body, String? key}) async =>
+      Job.fromJson((await _call(method, path, body: body, key: key)).data);
+
+  Future<List<T>> _list<T>(String path, T Function(Map<String, dynamic>) read) async =>
+      [for (final item in (await _call('GET', path)).data as List) read(item)];
+
+  Future<Response<dynamic>> _call(String method, String path, {Object? body, String? key}) async {
+    try {
+      return await _dio.request(path, data: body,
+          options: Options(method: method, headers: {if (key != null) 'Idempotency-Key': key}));
+    } on DioException catch (e) {
+      throw ApiError.from(e);
     }
-  }
-
-  Future<List<ProviderMatch>> getNearbyProviders(String categoryId, double lat, double lng, double radiusKm) async {
-    final response = await _dio.get(
-      ApiEndpoints.nearbyProviders,
-      queryParameters: {'categoryId': categoryId, 'lat': lat, 'lng': lng, 'radiusKm': radiusKm.round()},
-    );
-    return (response.data as List).map((e) => ProviderMatch.fromJson(e)).toList();
   }
 }

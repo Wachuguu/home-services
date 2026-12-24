@@ -1,46 +1,21 @@
+/// One provider a client can choose, with the full price for this job.
 class ProviderMatch {
   final String providerId;
-  final String fullName;
-  final double distanceKm;
+  final String name;
+  final String? photoUrl;
   final double rating;
-  final int totalReviews;
-  /// The lowest price this provider asks for the service.
-  final int? priceKes;
-  final String? profileImageUrl;
+  final int reviews;
 
-  const ProviderMatch({
-    required this.providerId,
-    required this.fullName,
-    required this.distanceKm,
-    required this.rating,
-    required this.totalReviews,
-    this.priceKes,
-    this.profileImageUrl,
-  });
+  /// Rounded up to whole kilometres. Empty when unknown.
+  final int? distanceKm;
+  final int priceKes;
 
-  String get id => providerId;
-
-  factory ProviderMatch.fromJson(Map<String, dynamic> json) {
-    return ProviderMatch(
-      providerId: json['providerId']?.toString() ?? '',
-      fullName: json['fullName'] ?? '',
-      distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
-      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
-      totalReviews: (json['totalReviews'] as num?)?.toInt() ?? 0,
-      priceKes: (json['priceKes'] as num?)?.toInt(),
-      profileImageUrl: json['profileImageUrl'],
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'providerId': providerId,
-      'fullName': fullName,
-      'distanceKm': distanceKm,
-      'rating': rating,
-      'totalReviews': totalReviews,
-      'priceKes': priceKes,
-      'profileImageUrl': profileImageUrl,
-    };
-  }
+  ProviderMatch.fromJson(Map<String, dynamic> json)
+      : providerId = json['providerId'],
+        name = json['name'],
+        photoUrl = json['photoUrl'],
+        rating = (json['rating'] as num?)?.toDouble() ?? 0,
+        reviews = json['reviews'] ?? 0,
+        distanceKm = json['distanceKm'],
+        priceKes = json['priceKes'];
 }

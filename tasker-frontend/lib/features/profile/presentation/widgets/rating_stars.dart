@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 
+/// A rating as stars. Kept for the review screens.
 class RatingStars extends StatelessWidget {
   final double rating;
   final double size;

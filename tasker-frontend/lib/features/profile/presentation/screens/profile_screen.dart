@@ -5,6 +5,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../../shared/widgets/gradient_app_bar.dart';
 
+/// The person's name and number, and logout.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 

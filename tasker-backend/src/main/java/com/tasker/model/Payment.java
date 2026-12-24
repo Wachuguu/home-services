@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** One M-Pesa payment for a job. Group 4 of docs/PLAN.md replaces it with charges, attempts and a ledger. */
 @Entity
 @Table(name = "payments")
 @Getter

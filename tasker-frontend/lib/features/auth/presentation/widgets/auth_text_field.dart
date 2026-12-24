@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// A text field with an icon, a label and an error message.
 class AuthTextField extends StatelessWidget {
   final TextEditingController controller;
   final String label;

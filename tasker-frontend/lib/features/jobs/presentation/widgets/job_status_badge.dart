@@ -1,33 +1,35 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 
+/// The status in plain words. The names come from docs/FLOWS.md, section 1.
 class JobStatusBadge extends StatelessWidget {
   final String status;
   const JobStatusBadge({super.key, required this.status});
 
+  static const _looks = {
+    'REQUESTED': ('Finding a provider', AppColors.warning),
+    'ACCEPTED': ('Accepted, not paid yet', AppColors.warning),
+    'BOOKED': ('Booked', AppColors.primaryBlueLight),
+    'ON_THE_WAY': ('On the way', AppColors.primaryBlueLight),
+    'INSPECTING': ('Preparing the price', AppColors.primaryBlueLight),
+    'IN_PROGRESS': ('Work in progress', AppColors.primaryBlueLight),
+    'RETURN_DUE': ('Return visit planned', AppColors.primaryBlueLight),
+    'AWAITING_CONFIRMATION': ('Finished, please confirm', AppColors.warning),
+    'DISPUTED': ('Problem reported', AppColors.error),
+    'COMPLETED': ('Completed', AppColors.success),
+    'CANCELLED': ('Cancelled', AppColors.error),
+  };
+
   @override
   Widget build(BuildContext context) {
-    Color color;
-    switch (status) {
-      case 'REQUESTED': color = AppColors.warning; break;
-      case 'MATCHED': color = AppColors.primaryBlueLight; break;
-      case 'IN_PROGRESS': color = AppColors.primaryBlueLight; break;
-      case 'COMPLETED': color = AppColors.success; break;
-      case 'CANCELLED': color = AppColors.error; break;
-      default: color = AppColors.textMuted;
-    }
-
+    final (words, color) = _looks[status] ?? ('Please update the app', AppColors.textMuted);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.5)),
+        border: Border.all(color: color),
       ),
-      child: Text(
-        status.replaceAll('_', ' '),
-        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold),
-      ),
+      child: Text(words, style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold)),
     );
   }
 }

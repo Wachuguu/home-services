@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/** Asks M-Pesa for the agreed price and keeps what M-Pesa answered. An unclear answer is saved as waiting, never as paid. */
 @Service
 public class PaymentService {
 
@@ -44,6 +45,7 @@ public class PaymentService {
         this.clock = clock;
     }
 
+    /** Only after the provider accepted, and only for the price saved on the job. */
     @Transactional
     public PaymentResponse initiatePayment(UserPrincipal person, InitiatePaymentRequest request) {
         Job job = jobAccess.lock(request.jobId(), person, JobStep.PAY).job();
@@ -71,6 +73,7 @@ public class PaymentService {
         return PaymentResponse.fromEntity(payment);
     }
 
+    /** M-Pesa's result for a payment request. Moves an accepted job to BOOKED (J6). */
     @Transactional
     public void handleSTKCallback(Map<String, Object> callbackData) {
         try {
@@ -105,6 +108,7 @@ public class PaymentService {
         }
     }
 
+    /** Sends held money to the provider. Not connected to anything yet: payouts are Group 6 of docs/PLAN.md. */
     @Transactional
     public PaymentResponse releasePayment(UUID jobId) {
         Payment payment = paymentRepository.findByJobId(jobId)

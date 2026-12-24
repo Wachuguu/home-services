@@ -7,6 +7,7 @@ final authRemoteDsProvider = Provider<AuthRemoteDs>((ref) {
   return AuthRemoteDs(ref.watch(dioClientProvider));
 });
 
+/// Sign-up, login, SMS codes and password reset on the server.
 class AuthRemoteDs {
   AuthRemoteDs(this._dio);
 

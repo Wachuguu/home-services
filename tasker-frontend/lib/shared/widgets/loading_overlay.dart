@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 
+/// Covers a page while it waits.
 class LoadingOverlay extends StatelessWidget {
   final bool isLoading;
   final Widget child;
