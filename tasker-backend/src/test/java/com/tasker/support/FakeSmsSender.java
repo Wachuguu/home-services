@@ -2,7 +2,6 @@ package com.tasker.support;
 
 import com.tasker.sms.SmsSender;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /** Keeps messages instead of sending them. */
@@ -10,7 +9,7 @@ public class FakeSmsSender implements SmsSender {
 
     public record Message(String phoneNumber, String text) {}
 
-    private final List<Message> messages = new ArrayList<>();
+    private final List<Message> messages = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean failing;
 
     public void failFromNowOn() {

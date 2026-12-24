@@ -1,8 +1,9 @@
 package com.tasker.service;
 
 import com.tasker.job.JobAccess;
-import com.tasker.job.JobAction;
+import com.tasker.job.JobStep;
 import com.tasker.security.UserPrincipal;
+import java.math.BigDecimal;
 import java.time.Clock;
 import com.tasker.payment.GatewayResult;
 import com.tasker.payment.PaymentGateway;
@@ -15,7 +16,6 @@ import com.tasker.model.Job;
 import com.tasker.model.JobStatus;
 import com.tasker.model.Payment;
 import com.tasker.model.PaymentStatus;
-import com.tasker.repository.JobRepository;
 import com.tasker.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,17 +29,15 @@ import java.util.UUID;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
-    private final JobRepository jobRepository;
     private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
     private final JobAccess jobAccess;
     private final Clock clock;
 
-    public PaymentService(PaymentRepository paymentRepository, JobRepository jobRepository,
+    public PaymentService(PaymentRepository paymentRepository,
                           PaymentGateway paymentGateway, NotificationService notificationService,
                           JobAccess jobAccess, Clock clock) {
         this.paymentRepository = paymentRepository;
-        this.jobRepository = jobRepository;
         this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
         this.jobAccess = jobAccess;
@@ -48,14 +46,11 @@ public class PaymentService {
 
     @Transactional
     public PaymentResponse initiatePayment(UserPrincipal person, InitiatePaymentRequest request) {
-        Job job = jobAccess.open(request.jobId(), person, JobAction.PAY);
-
-        if (job.getStatus() == JobStatus.COMPLETED || job.getStatus() == JobStatus.CANCELLED) {
-            throw new InvalidJobStateException("This job is finished or cancelled, so it cannot be paid.");
-        }
+        Job job = jobAccess.lock(request.jobId(), person, JobStep.PAY).job();
+        BigDecimal amount = BigDecimal.valueOf(job.getPriceKes());
 
         GatewayResult result = paymentGateway.requestPayment(
-                request.phoneNumber(), request.amount(), job.getId().toString());
+                request.phoneNumber(), amount, job.getId().toString());
         String checkoutRequestId = switch (result) {
             case GatewayResult.Accepted accepted -> accepted.reference();
             case GatewayResult.Rejected rejected ->
@@ -67,7 +62,7 @@ public class PaymentService {
                 .job(job)
                 .client(job.getClient())
                 .provider(job.getProvider())
-                .amount(request.amount())
+                .amount(amount)
                 .status(PaymentStatus.PENDING)
                 .mpesaCheckoutRequestId(checkoutRequestId)
                 .build();
@@ -93,14 +88,13 @@ public class PaymentService {
                 
                 payment.setMpesaReceiptNumber(receiptNumber(stkCallback));
 
-                Job job = payment.getJob();
-                job.setStatus(JobStatus.IN_PROGRESS);
-                jobRepository.save(job);
-                
-                notificationService.sendNotification(job.getClient().getId(), 
-                    "Payment Successful", "Your payment for job " + job.getTitle() + " has been held in escrow.", null);
-                notificationService.sendNotification(job.getProvider().getId(), 
-                    "Job Started", "Client has escrowed the payment for " + job.getTitle() + ". You can begin.", null);
+                JobAccess.Opened opened = jobAccess.lockForSystem(payment.getJob().getId());
+                Job job = opened.job();
+                if (job.getStatus() == JobStatus.ACCEPTED) {
+                    jobAccess.move(opened, JobStep.PAYMENT_CONFIRMED, JobStatus.BOOKED);
+                    notificationService.sendNotification(job.getClient().getId(), "Paid", "Your booking is paid.", null);
+                    notificationService.sendNotification(job.getProvider().getId(), "Booked", "The client has paid.", null);
+                }
             } else {
                 payment.setStatus(PaymentStatus.FAILED);
             }
@@ -139,7 +133,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentResponse getPaymentByJobId(UUID jobId, UserPrincipal person) {
-        jobAccess.open(jobId, person, JobAction.VIEW_PAYMENTS);
+        jobAccess.viewPayments(jobId, person);
         Payment payment = paymentRepository.findByJobId(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment", "jobId", jobId));
         return PaymentResponse.fromEntity(payment);

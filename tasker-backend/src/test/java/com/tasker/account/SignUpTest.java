@@ -69,7 +69,7 @@ class SignUpTest extends IntegrationTest {
     @Test
     void aCodeIsNeededOnceBeforeTheFirstBooking() throws Exception {
         String token = read(people.register("Amina", "0711000001", "CLIENT"), "$.accessToken");
-        MockHttpServletResponse refused = people.post("jobs", token, booking());
+        MockHttpServletResponse refused = people.post("jobs", token, booking(), "key " + sms.messages().size());
         assertThat(refused.getStatus()).isEqualTo(409);
         assertThat(read(refused, "$.code")).isEqualTo("PHONE_NOT_VERIFIED");
 
@@ -77,8 +77,8 @@ class SignUpTest extends IntegrationTest {
         assertThat(sms.messages().getLast().phoneNumber()).isEqualTo("+254711000001");
         assertThat(verify(token, people.lastCode())).isEqualTo(204);
 
-        assertThat(people.post("jobs", token, booking()).getStatus()).isEqualTo(201);
-        assertThat(people.post("jobs", token, booking()).getStatus()).isEqualTo(201);
+        assertThat(people.post("jobs", token, booking(), "key " + sms.messages().size()).getStatus()).isEqualTo(201);
+        assertThat(people.post("jobs", token, booking(), "key " + sms.messages().size()).getStatus()).isEqualTo(201);
         assertThat(sms.messages()).hasSize(1);
     }
 
@@ -137,8 +137,6 @@ class SignUpTest extends IntegrationTest {
     }
 
     private String booking() {
-        return """
-                {"categoryId":%d,"title":"Clean two rooms","latitude":-1.39,"longitude":36.76}"""
-                .formatted(db.queryForObject("SELECT id FROM services WHERE name = 'House cleaning'", Integer.class));
+        return com.tasker.support.People.cleaningRequest(cleaning(), oneBedroom());
     }
 }

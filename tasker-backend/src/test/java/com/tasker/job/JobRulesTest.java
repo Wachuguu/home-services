@@ -76,7 +76,7 @@ class JobRulesTest {
         assertThat(code).isEqualTo(WHO);
     }
 
-    /** All mixes: 12 statuses x every step x 5 roles x 3 kinds of price. */
+    /** All mixes: 11 statuses x every step x 5 roles x 3 kinds of price. */
     @Test
     void everyMixIsAnsweredTheSameWayEverywhere() {
         int allowed = 0, mixes = 0;
@@ -96,7 +96,7 @@ class JobRulesTest {
                     assertThat(refused).as("%s from %s", step, from).isNull();
                 }
             }
-        assertThat(mixes).isEqualTo(12 * JobStep.values().length * 5 * 3);
+        assertThat(mixes).isEqualTo(11 * JobStep.values().length * 5 * 3);
         assertThat(allowed).isPositive().isLessThan(mixes / 10);
     }
 

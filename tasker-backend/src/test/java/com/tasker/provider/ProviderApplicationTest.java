@@ -229,19 +229,27 @@ class ProviderApplicationTest extends IntegrationTest {
         return people.post("admin/providers/" + danId + "/" + action, admin, body).getStatus();
     }
 
+    /** Who this client can choose for a bedsitter. */
     private String nearby(String client) throws Exception {
-        return people.get("providers/nearby?categoryId=" + cleaning + "&lat=-1.39&lng=36.76", client).getContentAsString();
+        return people.get("jobs/" + newJob(client) + "/providers", client).getContentAsString();
     }
 
     private int choose(String client) throws Exception {
-        String job = read(people.post("jobs", client, """
-                {"categoryId":%d,"title":"Clean","latitude":-1.39,"longitude":36.76}""".formatted(cleaning)), "$.id");
-        return people.post("jobs/" + job + "/match", client, "{\"providerId\":\"" + danId + "\"}").getStatus();
+        return people.post("jobs/" + newJob(client) + "/invitations", client,
+                "{\"providerId\":\"" + danId + "\",\"shownPrice\":" + price() + "}").getStatus();
+    }
+
+    private String newJob(String client) throws Exception {
+        return read(people.post("jobs", client, com.tasker.support.People.cleaningRequest(cleaning, bedsitter), UUID.randomUUID().toString()), "$.id");
+    }
+
+    private int price() {
+        return db.queryForList("SELECT price_kes FROM provider_prices WHERE size_id = ?", Integer.class, bedsitter).stream().findFirst().orElse(1);
     }
 
     private void assertHidden(String client) throws Exception {
         assertThat(nearby(client)).isEqualTo("[]");
-        assertThat(choose(client)).isEqualTo(404);
+        assertThat(choose(client)).as("by direct request").isEqualTo(409);
     }
 
     private int files() {

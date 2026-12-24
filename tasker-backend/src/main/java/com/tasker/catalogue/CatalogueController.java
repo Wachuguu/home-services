@@ -27,6 +27,7 @@ public class CatalogueController {
             return new ServiceChange(name, description, iconName, pricingType, minKes, maxKes, visible, sizes);
         }
     }
+    record Availability(@NotNull Boolean isAvailable) {}
     record SettingBody(@NotBlank String key, @NotNull Integer value,
                        @NotBlank(message = "Write the reason.") @Size(max = 500) String reason) {}
     record AreaBody(@NotBlank @Size(max = 80) String name, @NotNull @Min(-5) @Max(6) Double latitude,
@@ -51,6 +52,11 @@ public class CatalogueController {
         return catalogue.visibleService(id);
     }
 
+    @GetMapping("/areas")
+    List<PublicArea> servedAreas() {
+        return catalogue.activeAreas();
+    }
+
     @GetMapping("/me/prices")
     @PreAuthorize("hasRole('PROVIDER')")
     List<PriceLine> myPrices(@AuthenticationPrincipal UserPrincipal person) {
@@ -63,6 +69,13 @@ public class CatalogueController {
     void saveMyPrices(@AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid Prices body) {
         catalogue.savePrices(person.getId(),
                 body.prices().stream().map(p -> new Price(p.serviceId(), p.sizeId(), p.priceKes())).toList());
+    }
+
+    @PutMapping("/me/availability")
+    @PreAuthorize("hasRole('PROVIDER')")
+    Availability setAvailable(@AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid Availability body) {
+        catalogue.setAvailable(person.getId(), body.isAvailable());
+        return body;
     }
 
     // Only admins reach /admin (see SecurityConfig).

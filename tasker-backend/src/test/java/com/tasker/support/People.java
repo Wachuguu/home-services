@@ -36,6 +36,20 @@ public class People {
         return call(HttpMethod.POST, path, token, body);
     }
 
+    /** With an Idempotency-Key, as the app sends when it creates something. */
+    public MockHttpServletResponse post(String path, String token, String body, String key) throws Exception {
+        return mvc.perform(request(HttpMethod.POST, "/api/v1/" + path).header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+    }
+
+    /** A good request for cleaning a one-bedroom home in Rongai. */
+    public static String cleaningRequest(int service, int size) {
+        return """
+                {"serviceId":%d,"sizeId":%d,"latitude":-1.3958,"longitude":36.762,"estate":"Olekasasi",\
+                "landmark":"Blue gate near the Total station","description":"Two windows are high","startsAt":"2027-01-06T07:00:00Z"}"""
+                .formatted(service, size);
+    }
+
     public MockHttpServletResponse get(String path, String token) throws Exception {
         return call(HttpMethod.GET, path, token, null);
     }

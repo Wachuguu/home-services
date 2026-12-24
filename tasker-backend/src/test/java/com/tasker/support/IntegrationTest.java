@@ -48,6 +48,30 @@ public abstract class IntegrationTest {
                 + "VALUES ('Boss', '+254711000009', 'x', 'ADMIN') RETURNING id", UUID.class));
     }
 
+    protected int cleaning() {
+        return db.queryForObject("SELECT id FROM services WHERE name = 'House cleaning'", Integer.class);
+    }
+
+    protected int oneBedroom() {
+        return db.queryForObject("SELECT id FROM service_sizes WHERE service_id = ? AND name = '1 bedroom'", Integer.class, cleaning());
+    }
+
+    /** A house cleaning job in any status, without walking the whole way there. */
+    protected UUID testJob(String status, UUID client, UUID provider) {
+        boolean open = status.equals("REQUESTED");
+        UUID job = db.queryForObject("INSERT INTO jobs (client_id, provider_id, category_id, size_id, pricing_type, status, starts_at, area_id, "
+                + "estate, landmark, unit_price_kes, price_kes, commission_percent, pay_by, last_activity_at) "
+                + "SELECT ?, ?, s.id, z.id, 'FIXED', ?, timestamptz '2027-01-06 07:00Z', (SELECT min(id) FROM areas), 'Olekasasi', 'Blue gate', "
+                + "2500, 2500, 10, timestamptz '2027-01-04 06:30Z', timestamptz '2027-01-04 06:00Z' "
+                + "FROM services s JOIN service_sizes z ON z.service_id = s.id AND z.name = '1 bedroom' RETURNING id",
+                UUID.class, client, open ? null : provider, status);
+        if (open && provider != null) {
+            db.update("INSERT INTO job_invitations (job_id, provider_id, status, asked_at, answer_by) "
+                    + "VALUES (?, ?, 'WAITING', timestamptz '2027-01-04 06:00Z', timestamptz '2027-01-04 07:00Z')", job, provider);
+        }
+        return job;
+    }
+
     @BeforeEach
     void startClean() {
         db.execute("TRUNCATE users, attempts CASCADE");

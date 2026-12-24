@@ -21,6 +21,9 @@ public class ServiceCategory {
     private String description;
     private String iconName;
 
+    @Enumerated(EnumType.STRING)
+    private com.tasker.catalogue.Catalogue.PricingType pricingType;
+
     /** Clients can only see and book visible services. */
     private boolean visible;
     private Instant createdAt;

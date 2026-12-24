@@ -44,7 +44,7 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule databaseEntitiesNeverLeaveTheServer = methods()
-            .that().areDeclaredInClassesThat().resideInAPackage("..controller..")
+            .that().areDeclaredInClassesThat().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
             .should(new ArchCondition<JavaMethod>("not return database entities") {
                 @Override
                 public void check(JavaMethod method, ConditionEvents events) {

@@ -87,17 +87,34 @@ public class Catalogue {
                         row.getArray(3) == null ? List.of() : List.of((String[]) row.getArray(3).getArray()))).list();
     }
 
-    /** Refuses a place outside the areas we serve, and says where we do work. */
+    public record PublicArea(int id, String name) {}
+
+    /** For clients whose phone gives no location. */
     @Transactional(readOnly = true)
-    public void requireServed(double latitude, double longitude) {
-        boolean served = db.sql("SELECT count(*) FROM areas WHERE active "
-                        + "AND ST_DWithin(center, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, radius_m)")
-                .params(longitude, latitude).query(Integer.class).single() > 0;
-        if (!served) {
-            List<String> names = db.sql("SELECT name FROM areas WHERE active ORDER BY name").query(String.class).list();
-            throw new ApiException(HttpStatus.CONFLICT, "AREA_NOT_SERVED",
-                    "We do not work there yet. We work in: " + String.join(", ", names) + ".");
-        }
+    public List<PublicArea> activeAreas() {
+        return db.sql("SELECT id, name FROM areas WHERE active ORDER BY name").query(PublicArea.class).list();
+    }
+
+    /** The area of this place. Refuses a place outside the areas we serve, and says where we do work. */
+    @Transactional(readOnly = true)
+    public int requireServed(double latitude, double longitude) {
+        return db.sql("SELECT id FROM areas, (SELECT ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography AS place) p "
+                        + "WHERE active AND ST_DWithin(center, place, radius_m) ORDER BY ST_Distance(center, place) LIMIT 1")
+                .params(longitude, latitude).query(Integer.class).optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "AREA_NOT_SERVED", "We do not work there yet. We work in: "
+                        + String.join(", ", activeAreas().stream().map(PublicArea::name).toList()) + "."));
+    }
+
+    @Transactional(readOnly = true)
+    public int requireArea(Integer id) {
+        return activeAreas().stream().map(PublicArea::id).filter(area -> area.equals(id)).findFirst()
+                .orElseThrow(() -> ApiException.invalid("areaId", "Choose your area."));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasSize(int serviceId, int sizeId) {
+        return db.sql("SELECT count(*) FROM service_sizes WHERE service_id = ? AND id = ? AND active")
+                .params(serviceId, sizeId).query(Integer.class).single() > 0;
     }
 
     // ---- the provider's prices
@@ -130,6 +147,11 @@ public class Catalogue {
             db.sql("INSERT INTO provider_prices (provider_id, service_id, size_id, price_kes) VALUES (?, ?, ?, ?)")
                     .params(providerId, price.serviceId(), price.sizeId(), price.priceKes()).update();
         }
+    }
+
+    /** Switched off: not listed. Booked jobs do not change (PROV-02). */
+    public void setAvailable(UUID providerId, boolean available) {
+        db.sql("UPDATE users SET is_available = ? WHERE id = ?").params(available, providerId).update();
     }
 
     // ---- the admin

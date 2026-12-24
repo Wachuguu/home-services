@@ -42,10 +42,10 @@ CREATE TABLE service_questions (
 );
 INSERT INTO service_questions (service_id, asked_by, text, choices)
 SELECT s.id, 'FORM', v.text, v.choices FROM services s JOIN (VALUES
-    ('Plumbing', 'What is leaking or blocked?', NULL),
-    ('Plumbing', 'Is the water turned off?', ARRAY['Yes', 'No', 'I don''t know']),
-    ('Plumbing', 'Which floor is it on?', ARRAY['Ground floor', '1st floor', '2nd floor', '3rd floor or higher'])
-) AS v (service, text, choices) ON v.service = s.name;
+    (1, 'Plumbing', 'What is leaking or blocked?', NULL),
+    (2, 'Plumbing', 'Is the water turned off?', ARRAY['Yes', 'No', 'I don''t know']),
+    (3, 'Plumbing', 'Which floor is it on?', ARRAY['Ground floor', '1st floor', '2nd floor', '3rd floor or higher'])
+) AS v (place, service, text, choices) ON v.service = s.name ORDER BY v.place;
 INSERT INTO service_questions (service_id, asked_by, text, choices) VALUES
     (NULL, 'PROVIDER', 'Please add a clearer photo.', NULL),
     (NULL, 'PROVIDER', 'Is there running water?', ARRAY['Yes', 'No']),

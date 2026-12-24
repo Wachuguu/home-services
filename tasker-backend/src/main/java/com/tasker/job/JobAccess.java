@@ -1,56 +1,126 @@
 package com.tasker.job;
 
 import com.tasker.exception.ResourceNotFoundException;
-import com.tasker.job.JobAction.JobRole;
+import com.tasker.job.JobRules.Role;
 import com.tasker.model.Job;
+import com.tasker.model.JobStatus;
 import com.tasker.model.User;
 import com.tasker.model.UserRole;
 import com.tasker.repository.JobRepository;
 import com.tasker.security.UserPrincipal;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.UUID;
 
 /**
  * The only door to a job. ArchitectureTest fails the build if other code loads a job by its ID.
  * A stranger gets the same answer as for a job that does not exist. Someone who has a part in the job,
- * but not this action, gets "not allowed".
+ * but not this step, gets "not allowed". The right person at the wrong moment gets "not possible now".
  */
 @Component
+@Transactional(propagation = Propagation.MANDATORY)
 public class JobAccess {
 
-    private final JobRepository jobs;
+    /** A job, and this person's part in it. */
+    public record Opened(Job job, Role role, UUID personId) {}
 
-    public JobAccess(JobRepository jobs) {
+    private final JobRepository jobs;
+    private final JdbcClient db;
+    private final Clock clock;
+
+    public JobAccess(JobRepository jobs, JdbcClient db, Clock clock) {
         this.jobs = jobs;
+        this.db = db;
+        this.clock = clock;
     }
 
-    /** For actions that change the job, the row stays locked until the caller's transaction ends. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public Job open(UUID jobId, UserPrincipal person, JobAction action) {
-        Job job = (action.changesJob() ? jobs.findAndLockById(jobId) : jobs.findById(jobId))
-                .orElseThrow(() -> notFound(jobId));
-        JobRole role = roleOf(person, job);
-        if (role == null) {
-            throw notFound(jobId);
-        }
-        if (!action.allows(role)) {
+    /** Only for looking. */
+    public Opened view(UUID jobId, UserPrincipal person) {
+        return opened(jobs.findById(jobId).orElseThrow(() -> notFound(jobId)), person);
+    }
+
+    /** Payments and refunds are not the provider's business: their earnings are elsewhere. */
+    public Opened viewPayments(UUID jobId, UserPrincipal person) {
+        Opened opened = view(jobId, person);
+        if (opened.role() != Role.CLIENT && opened.role() != Role.ADMIN) {
             throw new AccessDeniedException("Not part of this role");
         }
+        return opened;
+    }
+
+    /** Locks the job until the transaction ends. Check a step with {@link #check} before changing anything. */
+    public Opened lock(UUID jobId, UserPrincipal person) {
+        return opened(jobs.findAndLockById(jobId).orElseThrow(() -> notFound(jobId)), person);
+    }
+
+    /** Locks the job and refuses the step unless this person may take it now. */
+    public Opened lock(UUID jobId, UserPrincipal person, JobStep step) {
+        return check(lock(jobId, person), step);
+    }
+
+    public Opened check(Opened opened, JobStep step) {
+        JobRules.check(opened.job().getStatus(), step, opened.role(), opened.job().getPricingType());
+        return opened;
+    }
+
+    /** For deadlines and confirmed payments, where no person is asking. */
+    public Opened lockForSystem(UUID jobId) {
+        return new Opened(jobs.findAndLockById(jobId).orElseThrow(() -> notFound(jobId)), Role.SYSTEM, null);
+    }
+
+    /** The only place where a job's status changes. Every step is written in the history. */
+    public void move(Opened opened, JobStep step, JobStatus to) {
+        Job job = opened.job();
+        JobStatus from = job.getStatus();
+        if (!JobRules.next(from, step, opened.role(), job.getPricingType()).contains(to)) {
+            throw JobRules.notNow();
+        }
+        job.setStatus(to);
+        save(job);
+        record(job.getId(), opened.role(), opened.personId(), step.name(), from, to);
+    }
+
+    /** A new job (J1). */
+    public Job create(Job job, UUID clientId) {
+        job.setStatus(JobStatus.REQUESTED);
+        job.setCreatedAt(clock.instant());
+        save(job);
+        record(job.getId(), Role.CLIENT, clientId, "REQUEST", null, JobStatus.REQUESTED);
         return job;
     }
 
-    private static JobRole roleOf(UserPrincipal person, Job job) {
-        if (person.getRole() == UserRole.ADMIN) {
-            return JobRole.ADMIN;
+    /** Written at once, because the queries that follow read the database directly. */
+    public void save(Job job) {
+        job.setLastActivityAt(clock.instant());
+        job.setUpdatedAt(clock.instant());
+        jobs.saveAndFlush(job);
+    }
+
+    private void record(UUID jobId, Role role, UUID person, String step, JobStatus from, JobStatus to) {
+        db.sql("INSERT INTO job_events (job_id, at, role, person_id, step, from_status, to_status) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .params(jobId, Timestamp.from(clock.instant()), role.name(), person, step, from == null ? null : from.name(), to.name()).update();
+    }
+
+    private Opened opened(Job job, UserPrincipal person) {
+        Role role = person.getRole() == UserRole.ADMIN ? Role.ADMIN
+                : is(job.getClient(), person) ? Role.CLIENT
+                : is(job.getProvider(), person) ? Role.PROVIDER
+                : isAsked(job.getId(), person.getId()) ? Role.ASKED : null;
+        if (role == null) {
+            throw notFound(job.getId());
         }
-        if (is(job.getClient(), person)) {
-            return JobRole.CLIENT;
-        }
-        return is(job.getProvider(), person) ? JobRole.PROVIDER : null;
+        return new Opened(job, role, person.getId());
+    }
+
+    private boolean isAsked(UUID jobId, UUID personId) {
+        return db.sql("SELECT count(*) FROM job_invitations WHERE job_id = ? AND provider_id = ? AND status = 'WAITING'")
+                .params(jobId, personId).query(Integer.class).single() > 0;
     }
 
     private static boolean is(User user, UserPrincipal person) {

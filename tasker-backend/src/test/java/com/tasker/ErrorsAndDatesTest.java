@@ -1,8 +1,10 @@
 package com.tasker;
 
 import com.tasker.support.IntegrationTest;
+import com.tasker.support.People;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.UUID;
@@ -67,15 +69,11 @@ class ErrorsAndDatesTest extends IntegrationTest {
     @Test
     void timesAreStandardUtcTimesFromOurClock() throws Exception {
         String client = people.verified("Amina", "0711000001", "CLIENT");
-        Integer service = db.queryForObject("SELECT id FROM services WHERE name = 'House cleaning'", Integer.class);
-
-        mvc.perform(post("/api/v1/jobs").header("Authorization", "Bearer " + client)
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"categoryId":%d,"title":"Clean","latitude":-1.39,"longitude":36.76,
-                                 "scheduledAt":"2027-01-05T09:00:00+03:00"}""".formatted(service)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.scheduledAt").value("2027-01-05T06:00:00Z"))
-                .andExpect(jsonPath("$.createdAt").value("2027-01-04T06:00:00Z"));
+        MockHttpServletResponse job = people.post("jobs", client, People.cleaningRequest(cleaning(), oneBedroom())
+                .replace("2027-01-06T07:00:00Z", "2027-01-05T09:00:00+03:00"), "key");
+        assertThat(job.getStatus()).isEqualTo(201);
+        assertThat(People.read(job, "$.startsAt")).isEqualTo("2027-01-05T06:00:00Z");
+        assertThat(People.read(job, "$.createdAt")).isEqualTo("2027-01-04T06:00:00Z");
     }
 
     @Test

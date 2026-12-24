@@ -1,16 +1,14 @@
 package com.tasker.model;
 
+import com.tasker.catalogue.Catalogue.PricingType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.locationtech.jts.geom.Point;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Load it through JobAccess only, and change its status only with JobAccess.move. */
 @Entity
 @Table(name = "jobs")
 @Getter
@@ -18,7 +16,6 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EntityListeners(AuditingEntityListener.class)
 public class Job {
     @Id
     @GeneratedValue
@@ -28,36 +25,42 @@ public class Job {
     @JoinColumn(name = "client_id")
     private User client;
 
+    /** Empty until a provider accepts. */
     @ManyToOne
     @JoinColumn(name = "provider_id")
     private User provider;
 
     @ManyToOne
     @JoinColumn(name = "category_id")
-    private ServiceCategory category;
-
-    private String title;
-    private String description;
+    private ServiceCategory service;
 
     @Enumerated(EnumType.STRING)
-    @Builder.Default
-    private JobStatus status = JobStatus.REQUESTED;
+    private PricingType pricingType;
+    private Integer sizeId;
+    private Integer hours;
 
+    @Enumerated(EnumType.STRING)
+    private JobStatus status;
+
+    private Instant startsAt;
+    private String description;
+
+    /** Empty when the client's phone gave no location. */
     @Column(columnDefinition = "geography(Point, 4326)")
     private Point location;
+    private int areaId;
+    private String estate;
+    private String landmark;
 
-    private String address;
+    // Saved when a provider is chosen.
+    private Integer unitPriceKes;
+    private Integer priceKes;
+    private Integer commissionPercent;
+    private Integer lateCancelKes;
+    private Integer lateCancelPercent;
 
-    private Instant scheduledAt;
-    private Instant startedAt;
-    private Instant completedAt;
-
-    private BigDecimal estimatedCost;
-    private BigDecimal finalCost;
-
-    @CreatedDate
+    private Instant payBy;
+    private Instant lastActivityAt;
     private Instant createdAt;
-
-    @LastModifiedDate
     private Instant updatedAt;
 }

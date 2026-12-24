@@ -1,70 +1,58 @@
 package com.tasker.payment;
 
 import com.tasker.support.IntegrationTest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.util.UUID;
+
+import static com.tasker.support.People.read;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** A payment request must never look better than M-Pesa's own answer. */
+/** A payment request must never look better than M-Pesa's own answer, and never uses a price sent by the app. */
 class PaymentRequestTest extends IntegrationTest {
+
+    private String client;
+    private UUID job;
+
+    @BeforeEach
+    void maryAccepted() throws Exception {
+        client = people.verified("Amina", "0711000001", "CLIENT");
+        UUID mary = UUID.fromString(read(people.get("me", people.verified("Mary", "0711000002", "PROVIDER")), "$.id"));
+        job = testJob("ACCEPTED", UUID.fromString(read(people.get("me", client), "$.id")), mary);
+    }
 
     @Test
     void acceptedRequestIsWaitingNotPaid() throws Exception {
-        String client = people.verified("Amina", "0711000001", "CLIENT");
-        String job = createJob(client);
-
-        pay(client, job).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
-
+        MockHttpServletResponse answer = pay();
+        assertThat(answer.getStatus()).isEqualTo(200);
+        assertThat(read(answer, "$.status")).isEqualTo("PENDING");
         assertThat(mpesa.requests()).hasSize(1);
-        assertThat(jobStatus(job)).isEqualTo("REQUESTED");
+        assertThat(db.queryForObject("SELECT amount FROM payments", Integer.class)).as("the agreed price, not the 1 the app sent").isEqualTo(2500);
+        assertThat(status()).isEqualTo("ACCEPTED");
     }
 
     @Test
     void refusedRequestIsAnErrorAndSavesNoPayment() throws Exception {
-        String client = people.verified("Amina", "0711000001", "CLIENT");
-        String job = createJob(client);
         mpesa.nextAnswer(new GatewayResult.Rejected("test"));
-
-        pay(client, job).andExpect(status().isServiceUnavailable());
-
+        assertThat(pay().getStatus()).isEqualTo(503);
         assertThat(db.queryForObject("SELECT count(*) FROM payments", Integer.class)).isZero();
     }
 
     @Test
     void unclearAnswerIsKeptAsWaiting() throws Exception {
-        String client = people.verified("Amina", "0711000001", "CLIENT");
-        String job = createJob(client);
         mpesa.nextAnswer(new GatewayResult.Unknown("test"));
-
-        pay(client, job).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
-
-        assertThat(jobStatus(job)).isEqualTo("REQUESTED");
+        assertThat(read(pay(), "$.status")).isEqualTo("PENDING");
+        assertThat(status()).isEqualTo("ACCEPTED");
     }
 
-    private org.springframework.test.web.servlet.ResultActions pay(String token, String job) throws Exception {
-        return mvc.perform(post("/api/v1/payments/initiate").header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"jobId":"%s","phoneNumber":"254711000001","amount":1500}""".formatted(job)));
+    private MockHttpServletResponse pay() throws Exception {
+        return people.post("payments/initiate", client, """
+                {"jobId":"%s","phoneNumber":"254711000001","amount":1}""".formatted(job));
     }
 
-    private String createJob(String token) throws Exception {
-        Integer service = db.queryForObject("SELECT min(id) FROM services WHERE visible", Integer.class);
-        return read(mvc.perform(post("/api/v1/jobs").header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"categoryId":%d,"title":"Test job","latitude":-1.39,"longitude":36.76}""".formatted(service)))
-                .andExpect(status().isCreated()), "$.id");
-    }
-
-    private String jobStatus(String job) {
-        return db.queryForObject("SELECT status FROM jobs WHERE id = ?::uuid", String.class, job);
-    }
-
-    private static String read(org.springframework.test.web.servlet.ResultActions result, String path) throws Exception {
-        return com.jayway.jsonpath.JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
+    private String status() {
+        return db.queryForObject("SELECT status FROM jobs WHERE id = ?", String.class, job);
     }
 }

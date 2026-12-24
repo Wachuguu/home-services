@@ -108,8 +108,7 @@ class PricesTest extends IntegrationTest {
 
     @Test
     void anAreaWeDoNotServeIsRefusedInPlainWords() throws Exception {
-        MockHttpServletResponse mombasa = people.post("jobs", amina, """
-                {"categoryId":%d,"title":"Clean","latitude":-4.04,"longitude":39.66}""".formatted(cleaning));
+        MockHttpServletResponse mombasa = people.post("jobs", amina, request(cleaning, -4.04, 39.66), "key");
         assertThat(mombasa.getStatus()).isEqualTo(409);
         assertThat(read(mombasa, "$.code")).isEqualTo("AREA_NOT_SERVED");
         assertThat(read(mombasa, "$.message")).contains("Ongata Rongai");
@@ -159,7 +158,15 @@ class PricesTest extends IntegrationTest {
         return people.call(HttpMethod.PATCH, "admin/" + path, admin, body).getStatus();
     }
 
+    /** Who a client can choose for this service. */
     private String nearby(int service) throws Exception {
-        return people.get("providers/nearby?categoryId=" + service + "&lat=-1.3958&lng=36.762", amina).getContentAsString();
+        MockHttpServletResponse job = people.post("jobs", amina, request(service, -1.3958, 36.762), java.util.UUID.randomUUID().toString());
+        return people.get("jobs/" + read(job, "$.id") + "/providers", amina).getContentAsString();
+    }
+
+    private String request(int service, double latitude, double longitude) {
+        return """
+                {"serviceId":%d,%s,"latitude":%s,"longitude":%s,"estate":"Olekasasi","landmark":"Blue gate","startsAt":"2027-01-06T07:00:00Z"}"""
+                .formatted(service, service == help ? "\"hours\":2" : "\"sizeId\":" + oneBedroom, latitude, longitude);
     }
 }

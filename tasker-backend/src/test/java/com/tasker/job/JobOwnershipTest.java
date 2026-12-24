@@ -6,14 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /** SYS-01: a job is private. Each row is an attack on someone else's job. */
 class JobOwnershipTest extends IntegrationTest {
@@ -26,118 +23,121 @@ class JobOwnershipTest extends IntegrationTest {
         worker = user("Dan", "+254711000002", "PROVIDER");
         strangerClient = user("Eve", "+254711000003", "CLIENT");
         strangerProvider = user("Sam", "+254711000004", "PROVIDER");
-        job = job("MATCHED", worker);
-        db.update("INSERT INTO payments (job_id, client_id, provider_id, amount) VALUES (?, ?, ?, 1500)", job, owner, worker);
     }
 
-    @ParameterizedTest(name = "a stranger cannot {0} ({4}, job {3})")
-    @CsvSource({
-            "view,         GET,  /api/v1/jobs/{id},          MATCHED,     client",
-            "view,         GET,  /api/v1/jobs/{id},          MATCHED,     provider",
-            "match,        POST, /api/v1/jobs/{id}/match,    REQUESTED,   client",
-            "match,        POST, /api/v1/jobs/{id}/match,    REQUESTED,   provider",
-            "start,        PUT,  /api/v1/jobs/{id}/start,    MATCHED,     client",
-            "start,        PUT,  /api/v1/jobs/{id}/start,    MATCHED,     provider",
-            "complete,     PUT,  /api/v1/jobs/{id}/complete, IN_PROGRESS, client",
-            "complete,     PUT,  /api/v1/jobs/{id}/complete, IN_PROGRESS, provider",
-            "cancel,       PUT,  /api/v1/jobs/{id}/cancel,   MATCHED,     client",
-            "cancel,       PUT,  /api/v1/jobs/{id}/cancel,   MATCHED,     provider",
-            "pay for,      POST, /api/v1/payments/initiate,  MATCHED,     client",
-            "pay for,      POST, /api/v1/payments/initiate,  MATCHED,     provider",
-            "see money of, GET,  /api/v1/payments/{id},      MATCHED,     client",
-            "see money of, GET,  /api/v1/payments/{id},      MATCHED,     provider"})
-    void strangersAreBlocked(String attack, HttpMethod method, String path, String status, String role) throws Exception {
-        db.update("UPDATE jobs SET status = ?, provider_id = ? WHERE id = ?",
-                status, status.equals("REQUESTED") ? null : worker, job);
-        UUID stranger = role.equals("client") ? strangerClient : strangerProvider;
-        String before = jobRow();
+    /** Every address that takes a job, from the job's own steps to its money. */
+    private static final String EVERY_STEP = """
+            GET,    jobs/{id},                        ACCEPTED
+            PATCH,  jobs/{id},                        REQUESTED
+            GET,    jobs/{id}/providers,              REQUESTED
+            POST,   jobs/{id}/invitations,            REQUESTED
+            DELETE, jobs/{id}/invitations/current,    REQUESTED
+            POST,   jobs/{id}/accept,                 REQUESTED
+            POST,   jobs/{id}/decline,                REQUESTED
+            POST,   jobs/{id}/questions,              REQUESTED
+            POST,   jobs/{id}/questions/{id}/answer,  REQUESTED
+            POST,   jobs/{id}/withdraw,               ACCEPTED
+            POST,   jobs/{id}/cancel,                 ACCEPTED
+            POST,   payments/initiate,                ACCEPTED
+            GET,    payments/{id},                    ACCEPTED
+            """;
 
-        MockHttpServletResponse real = call(stranger, method, path, job);
-        MockHttpServletResponse invented = call(stranger, method, path, UUID.randomUUID());
+    @ParameterizedTest(name = "a stranger cannot {0} {1} ({2})")
+    @CsvSource(textBlock = EVERY_STEP)
+    void strangersAreBlocked(HttpMethod method, String path, String status) throws Exception {
+        job = testJob(status, owner, worker);
+        db.update("INSERT INTO payments (job_id, client_id, provider_id, amount) VALUES (?, ?, ?, 2500)", job, owner, worker);
+        String before = everything();
+        for (UUID stranger : new UUID[]{strangerClient, strangerProvider}) {
+            MockHttpServletResponse real = call(stranger, method, path, job);
+            MockHttpServletResponse invented = call(stranger, method, path, UUID.randomUUID());
 
-        assertThat(real.getStatus()).isEqualTo(404);
-        assertThat(real.getContentAsString()).as("looks exactly like a job that does not exist")
-                .isEqualTo(invented.getContentAsString()).doesNotContain("Amina", "Dan");
-        assertThat(jobRow()).as("nothing changed").isEqualTo(before);
+            assertThat(real.getStatus()).isEqualTo(404);
+            assertThat(real.getContentAsString()).as("looks exactly like a job that does not exist")
+                    .isEqualTo(invented.getContentAsString()).doesNotContain("Amina", "Dan");
+        }
+        assertThat(everything()).as("nothing changed").isEqualTo(before);
         assertThat(mpesa.requests()).as("no money was asked for").isEmpty();
+        assertThat(sms.messages()).isEmpty();
     }
 
-    @ParameterizedTest(name = "{0} gets {4} for {2}")
+    @ParameterizedTest(name = "nobody without a login can {0} {1}")
+    @CsvSource(textBlock = EVERY_STEP)
+    void withoutALoginNothingOpens(HttpMethod method, String path, String status) throws Exception {
+        assertThat(call(null, method, path, testJob(status, owner, worker)).getStatus()).isEqualTo(401);
+    }
+
+    @ParameterizedTest(name = "{0} gets {4} for {1} {2} ({3})")
     @CsvSource({
-            "owner,  PUT,  /api/v1/jobs/{id}/start,    MATCHED,     403",
-            "owner,  PUT,  /api/v1/jobs/{id}/complete, IN_PROGRESS, 403",
-            "worker, POST, /api/v1/jobs/{id}/match,    REQUESTED,   404",
-            "worker, PUT,  /api/v1/jobs/{id}/cancel,   MATCHED,     403",
-            "worker, POST, /api/v1/payments/initiate,  MATCHED,     403",
-            "worker, GET,  /api/v1/payments/{id},      MATCHED,     403",
-            "admin,  POST, /api/v1/jobs/{id}/match,    REQUESTED,   403",
-            "admin,  PUT,  /api/v1/jobs/{id}/start,    MATCHED,     403",
-            "admin,  PUT,  /api/v1/jobs/{id}/complete, IN_PROGRESS, 403",
-            "admin,  PUT,  /api/v1/jobs/{id}/cancel,   MATCHED,     403",
-            "admin,  POST, /api/v1/payments/initiate,  MATCHED,     403",
-            "admin,  GET,  /api/v1/jobs/{id},          MATCHED,     200",
-            "admin,  GET,  /api/v1/payments/{id},      MATCHED,     200",
-            "worker, GET,  /api/v1/jobs/{id},          MATCHED,     200",
-            "owner,  GET,  /api/v1/jobs/{id},          MATCHED,     200",
-            "owner,  GET,  /api/v1/payments/{id},      MATCHED,     200",
-            "worker, PUT,  /api/v1/jobs/{id}/start,    MATCHED,     200",
-            "worker, PUT,  /api/v1/jobs/{id}/complete, IN_PROGRESS, 200",
-            "owner,  POST, /api/v1/jobs/{id}/match,    REQUESTED,   200",
-            "owner,  PUT,  /api/v1/jobs/{id}/cancel,   MATCHED,     200"})
+            "owner,  POST,   jobs/{id}/accept,              REQUESTED, 403",
+            "owner,  POST,   jobs/{id}/decline,             REQUESTED, 403",
+            "owner,  POST,   jobs/{id}/questions,           REQUESTED, 403",
+            "owner,  POST,   jobs/{id}/withdraw,            ACCEPTED,  403",
+            "worker, PATCH,  jobs/{id},                     REQUESTED, 403",
+            "worker, GET,    jobs/{id}/providers,           REQUESTED, 403",
+            "worker, POST,   jobs/{id}/invitations,         REQUESTED, 403",
+            "worker, DELETE, jobs/{id}/invitations/current, REQUESTED, 403",
+            "worker, POST,   jobs/{id}/cancel,              REQUESTED, 403",
+            "worker, POST,   jobs/{id}/cancel,              ACCEPTED,  403",
+            "worker, POST,   payments/initiate,             ACCEPTED,  403",
+            "worker, GET,    payments/{id},                 ACCEPTED,  403",
+            "admin,  POST,   jobs/{id}/invitations,         REQUESTED, 403",
+            "admin,  POST,   jobs/{id}/accept,              REQUESTED, 403",
+            "admin,  POST,   jobs/{id}/withdraw,            ACCEPTED,  403",
+            "admin,  POST,   jobs/{id}/cancel,              ACCEPTED,  403",
+            "admin,  POST,   payments/initiate,             ACCEPTED,  403",
+            "admin,  GET,    jobs/{id},                     ACCEPTED,  200",
+            "admin,  GET,    payments/{id},                 ACCEPTED,  200",
+            "worker, GET,    jobs/{id},                     REQUESTED, 200",
+            "worker, GET,    jobs/{id},                     ACCEPTED,  200",
+            "worker, POST,   jobs/{id}/accept,              REQUESTED, 200",
+            "worker, POST,   jobs/{id}/decline,             REQUESTED, 204",
+            "worker, POST,   jobs/{id}/withdraw,            ACCEPTED,  204",
+            "owner,  GET,    jobs/{id},                     ACCEPTED,  200",
+            "owner,  GET,    payments/{id},                 ACCEPTED,  200",
+            "owner,  POST,   jobs/{id}/cancel,              ACCEPTED,  200",
+            // Paid jobs wait for the refund rules, so no money can be lost by leaving early.
+            "owner,  POST,   jobs/{id}/cancel,              BOOKED,    409",
+            "worker, POST,   jobs/{id}/withdraw,            BOOKED,    409"})
     void eachRoleCanDoItsOwnPartOnly(String who, HttpMethod method, String path, String status, int expected) throws Exception {
-        db.update("UPDATE jobs SET status = ?, provider_id = ? WHERE id = ?",
-                status, status.equals("REQUESTED") ? null : worker, job);
+        job = testJob(status, owner, worker);
+        db.update("INSERT INTO payments (job_id, client_id, provider_id, amount) VALUES (?, ?, ?, 2500)", job, owner, worker);
         UUID user = switch (who) {
             case "owner" -> owner;
             case "worker" -> worker;
             default -> user("Boss", "+254711000009", "ADMIN");
         };
-        String before = jobRow();
+        String before = everything();
 
         assertThat(call(user, method, path, job).getStatus()).isEqualTo(expected);
 
-        if (expected != 200) {
-            assertThat(jobRow()).isEqualTo(before);
+        if (expected >= 300) {
+            assertThat(everything()).isEqualTo(before);
         }
     }
 
     @Test
     void theListShowsOnlyMyOwnJobs() throws Exception {
-        assertThat(call(owner, HttpMethod.GET, "/api/v1/jobs/my-jobs", job).getContentAsString()).contains(job.toString());
-        assertThat(call(worker, HttpMethod.GET, "/api/v1/jobs/my-jobs", job).getContentAsString()).contains(job.toString());
-        assertThat(call(strangerClient, HttpMethod.GET, "/api/v1/jobs/my-jobs", job).getContentAsString()).isEqualTo("[]");
-        assertThat(call(strangerProvider, HttpMethod.GET, "/api/v1/jobs/my-jobs", job).getContentAsString()).isEqualTo("[]");
-    }
-
-    @Test
-    void aClientCannotPutAnotherClientOnTheJob() throws Exception {
-        db.update("UPDATE jobs SET status = 'REQUESTED', provider_id = NULL WHERE id = ?", job);
-        worker = strangerClient; // the body names a client, not a provider
-        assertThat(call(owner, HttpMethod.POST, "/api/v1/jobs/{id}/match", job).getStatus()).isEqualTo(404);
+        job = testJob("ACCEPTED", owner, worker);
+        assertThat(call(owner, HttpMethod.GET, "jobs", job).getContentAsString()).contains(job.toString());
+        assertThat(call(worker, HttpMethod.GET, "jobs", job).getContentAsString()).contains(job.toString());
+        assertThat(call(strangerClient, HttpMethod.GET, "jobs", job).getContentAsString()).isEqualTo("[]");
+        assertThat(call(strangerProvider, HttpMethod.GET, "jobs", job).getContentAsString()).isEqualTo("[]");
+        assertThat(call(strangerProvider, HttpMethod.GET, "me/requests", job).getContentAsString()).isEqualTo("[]");
     }
 
     private MockHttpServletResponse call(UUID user, HttpMethod method, String path, UUID id) throws Exception {
-        MockHttpServletRequestBuilder call = path.contains("{id}") ? request(method, path, id) : request(method, path);
-        call.header("Authorization", "Bearer " + tokenOf(user));
-        if (method == HttpMethod.POST) {
-            call.contentType(MediaType.APPLICATION_JSON).content("""
-                    {"jobId":"%s","providerId":"%s","phoneNumber":"254711000003","amount":1}""".formatted(id, worker));
-        }
-        return mvc.perform(call).andReturn().getResponse();
+        return people.call(method, path.replace("{id}", id.toString()), user == null ? null : tokenOf(user), method == HttpMethod.GET ? null : """
+                {"jobId":"%s","providerId":"%s","shownPrice":2500,"phoneNumber":"254711000003","questionId":1,"answer":"Yes"}""".formatted(id, worker));
     }
 
-    private String jobRow() {
-        return db.queryForMap("SELECT * FROM jobs WHERE id = ?", job).toString();
+    private String everything() {
+        return db.queryForList("SELECT * FROM jobs").toString() + db.queryForList("SELECT * FROM job_invitations")
+                + db.queryForList("SELECT * FROM job_questions") + db.queryForList("SELECT * FROM payments");
     }
 
     private UUID user(String name, String phone, String role) {
         return db.queryForObject("INSERT INTO users (email, password_hash, full_name, phone_number, role, phone_verified_at, approved_at) "
                 + "VALUES (?, 'x', ?, ?, ?, now(), now()) RETURNING id", UUID.class, name + "@example.com", name, phone, role);
-    }
-
-    private UUID job(String status, UUID provider) {
-        return db.queryForObject("INSERT INTO jobs (client_id, provider_id, category_id, title, status) "
-                + "VALUES (?, ?, (SELECT id FROM services WHERE name = 'House cleaning'), 'Clean', ?) RETURNING id",
-                UUID.class, owner, provider, status);
     }
 }
