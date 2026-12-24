@@ -11,6 +11,7 @@ import com.tasker.job.JobRules.Role;
 import com.tasker.job.JobViews.Choice;
 import com.tasker.job.JobViews.View;
 import com.tasker.model.*;
+import com.tasker.payment.Charges;
 import com.tasker.repository.ServiceCategoryRepository;
 import com.tasker.repository.UserRepository;
 import com.tasker.security.UserPrincipal;
@@ -50,6 +51,7 @@ public class Bookings {
     private final JobAccess access;
     private final JobViews views;
     private final JobMessages messages;
+    private final Charges charges;
     private final Catalogue catalogue;
     private final Settings settings;
     private final UserRepository users;
@@ -58,11 +60,12 @@ public class Bookings {
     private final Clock clock;
     private final GeometryFactory geometry = new GeometryFactory(new PrecisionModel(), 4326);
 
-    Bookings(JobAccess access, JobViews views, JobMessages messages, Catalogue catalogue, Settings settings, UserRepository users,
+    Bookings(JobAccess access, JobViews views, JobMessages messages, Charges charges, Catalogue catalogue, Settings settings, UserRepository users,
              ServiceCategoryRepository services, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
         this.messages = messages;
+        this.charges = charges;
         this.catalogue = catalogue;
         this.settings = settings;
         this.users = users;
@@ -256,6 +259,7 @@ public class Bookings {
         Instant payBy = in(settings.get("pay_minutes")).toInstant();
         job.setPayBy(payBy.isBefore(job.getStartsAt()) ? payBy : job.getStartsAt());
         access.move(opened, JobStep.ACCEPT, JobStatus.ACCEPTED);
+        charges.openBooking(jobId, job.getPriceKes());
         messages.sms(job.getClient(), firstName(provider) + " accepted your request. Pay KES " + thousands(job.getPriceKes())
                 + " in Zeidi within " + Math.ceilDiv(Duration.between(clock.instant(), job.getPayBy()).toSeconds(), 60) + " minutes to book.");
         return views.view(new Opened(job, Role.PROVIDER, person.getId()));
@@ -368,6 +372,7 @@ public class Bookings {
         db.sql("UPDATE job_invitations SET status = ? WHERE job_id = ? AND status IN ('WAITING', 'ACCEPTED')").params(result, job.getId()).update();
         // An open question belonged to that provider.
         db.sql("DELETE FROM job_questions WHERE job_id = ? AND answer IS NULL").param(job.getId()).update();
+        charges.close(job.getId());
         job.setProvider(null);
         job.setUnitPriceKes(null);
         job.setPriceKes(null);
