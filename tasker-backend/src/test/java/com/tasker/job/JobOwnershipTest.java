@@ -43,6 +43,7 @@ class JobOwnershipTest extends IntegrationTest {
             POST,   jobs/{id}/payments,               ACCEPTED
             GET,    jobs/{id}/payments,               ACCEPTED
             GET,    jobs/{id}/refunds,                ACCEPTED
+            GET,    jobs/{id}/contact,                BOOKED
             """;
 
     @ParameterizedTest(name = "a stranger cannot {0} {1} ({2})")

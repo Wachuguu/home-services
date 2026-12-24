@@ -43,8 +43,10 @@ public class JobController {
 
     private final Bookings bookings;
     private final JobPhotos photos;
+    private final JobContact contact;
 
-    JobController(Bookings bookings, JobPhotos photos) {
+    JobController(Bookings bookings, JobPhotos photos, JobContact contact) {
+        this.contact = contact;
         this.photos = photos;
         this.bookings = bookings;
     }
@@ -76,6 +78,11 @@ public class JobController {
     @GetMapping("/jobs/{id}")
     View get(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person) {
         return bookings.get(id, person);
+    }
+
+    @GetMapping("/jobs/{id}/contact")
+    JobContact.Contact contact(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person) {
+        return contact.open(id, person);
     }
 
     @PatchMapping("/jobs/{id}")
