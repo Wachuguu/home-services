@@ -1,12 +1,12 @@
-# Tasker - Home Services Marketplace
+# Zeidi
 
-Tasker is a full-stack home services marketplace app (similar to TaskRabbit or Uber for home services). It allows Clients to request services (Plumbing, Cleaning, etc.) and Matches them with nearby Providers.
+**Get more done.** Zeidi lets people in Ongata Rongai book checked cleaners and other home services. Packages, folders and the database keep their older `tasker` name.
 
 ## Tech Stack
-* **Backend**: Java 21, Spring Boot 3.4, Spring Security (JWT), Hibernate Spatial
+* **Backend**: Java 21, Spring Boot 4.2, Spring Security (JWT), Hibernate Spatial
 * **Database**: PostgreSQL with PostGIS extension (for location-based queries)
 * **Frontend**: Flutter, Riverpod (State Management), GoRouter
-* **Integrations**: Daraja M-Pesa API (Payments), Firebase Cloud Messaging (Push Notifications), Google Maps
+* **Integrations**: Daraja M-Pesa API (Payments), Firebase Cloud Messaging (push notifications, later)
 
 ---
 

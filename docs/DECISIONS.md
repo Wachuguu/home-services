@@ -4,7 +4,7 @@ Status: **Approved on 24 December 2026.**
 
 ## Summary
 
-- **You decided** 28 things. They are A-01 to A-28 below, with the reasons and what we rejected.
+- **You decided** 29 things. They are A-01 to A-29 below, with the reasons and what we rejected.
 - **I proposed** the smaller numbers and rules you did not discuss, and you accepted them for now. They are all in one table, "Proposed values", so you can change any of them in one place.
 - **Technical choices** (B-01 to B-17) do not change your business rules.
 - **Still open:** whether you may hold client money. Version 1 stays in the M-Pesa sandbox until that is settled.
@@ -332,6 +332,11 @@ All these numbers can be changed by an admin.
 **Decision:** the rules in [SECURITY.md](SECURITY.md). In short: browsing needs no account, clients verify their phone once at the first booking, logins last 30 days of activity, extra checks appear only when risk is high, and admin accounts stay strict.
 **Rule for the future:** every security step a person can see must name the attack it stops, or it is removed. Checks on the server are never removed to make things easier.
 **Why:** steps without a reason make people leave, and do not make them safer.
+
+### A-29 The app is called Zeidi (24 December 2026)
+**Decision:** the name is Zeidi and the slogan is "Get more done." Both live in one file, `tasker-frontend/lib/core/config/brand.dart`. Packages, folders and the database keep their old names.
+**Look:** the logo files and screens in `docs/design/` are the reference for every client screen: colours, wording and the Nielsen heuristics shown there. They replace the earlier design canvas where the two differ. If a screen shows a different business rule, the rule in these documents wins and the difference is raised with the owner.
+**Open:** `docs/design/` was not in the project on this date, so no screen has been changed to match it yet.
 
 ## Technical decisions
 

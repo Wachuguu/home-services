@@ -62,7 +62,7 @@ Commit the documents, start the backend, database and app, and fix only what sto
 | 3.3 **T** | Job status rules: every status, action and role | SYS-02 |
 | 3.4 **T** | Request, provider list and filter, choose, accept, saved prices | BOOK-01 to BOOK-03, PRICE-03 |
 | 3.5 | Ready-made questions, blocked phone numbers | BOOK-04 |
-| 3.6 | Design the provider and admin screens, and update the client screens. **You approve them** | SYS-06 |
+| 3.6 | Client screens follow `docs/design/` (A-29). Design the provider and admin screens in the same style. **You approve them** | SYS-06 |
 | 3.7 | App: booking and provider request screens | BOOK-01 to BOOK-04 |
 
 ### Group 4: Money in

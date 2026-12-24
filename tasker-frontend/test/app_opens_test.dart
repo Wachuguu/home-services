@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/app.dart';
+import 'package:tasker_frontend/core/config/brand.dart';
 
 void main() {
   testWidgets('a person who is not logged in reaches the login screen', (tester) async {
@@ -14,5 +15,7 @@ void main() {
     }
 
     expect(find.text('Log In'), findsWidgets);
+    expect(find.text(Brand.name), findsOneWidget);
+    expect(find.text(Brand.slogan), findsOneWidget);
   });
 }

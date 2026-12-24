@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/config/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -43,7 +44,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ShaderMask(
               shaderCallback: (bounds) => AppColors.heroGradient.createShader(bounds),
               child: const Text(
-                'HOME SERVICES',
+                Brand.name,
                 style: TextStyle(
                   fontSize: 48,
                   fontWeight: FontWeight.bold,
@@ -54,7 +55,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ).animate().fade(duration: 800.ms).scale(duration: 800.ms),
             const SizedBox(height: 16),
             const Text(
-              'Your local services, sorted.',
+              Brand.slogan,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
             ).animate().fade(delay: 400.ms),
           ],
