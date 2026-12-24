@@ -47,7 +47,7 @@ flutter pub get
 flutter run -d linux                          # a desktop window
 flutter run -d web-server --web-port 3000     # or: open http://localhost:3000 in a browser
 ```
-On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/`.
+On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/v1/`.
 
 ### 4. Test Accounts
 The database is pre-seeded with users centered around Ongata Rongai. Log in with the phone number. All passwords are `password123`. SMS codes appear in the server's window.
