@@ -22,4 +22,10 @@ public final class PhoneNumbers {
         return find(typed).orElseThrow(() -> ApiException.invalid("phoneNumber",
                 "Enter a Kenyan mobile number, for example 0712 345 678."));
     }
+
+    /** 0712 ••• 678: enough to recognise your own number. */
+    public static String masked(String phone) {
+        String local = "0" + phone.substring(phone.length() - 9);
+        return local.substring(0, 4) + " ••• " + local.substring(7);
+    }
 }

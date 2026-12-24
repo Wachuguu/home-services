@@ -26,7 +26,7 @@ import java.util.function.Function;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Codes {
 
-    public enum Purpose { VERIFY_PHONE, LOGIN, RESET_PASSWORD, AUTHENTICATOR, SET_UP_AUTHENTICATOR }
+    public enum Purpose { VERIFY_PHONE, LOGIN, RESET_PASSWORD, AUTHENTICATOR, SET_UP_AUTHENTICATOR, PAYOUT_NUMBER }
 
     /** A step that waits for a code. */
     public record Challenge(UUID id, UUID userId, Purpose purpose, String codeHash, String secret, String deviceHash) {}
@@ -52,9 +52,14 @@ public class Codes {
 
     /** The message leaves after the code is safely saved. */
     public UUID sendSms(UUID userId, String phone, Purpose purpose, String deviceHash) {
+        return sendSms(userId, phone, purpose, deviceHash, "");
+    }
+
+    /** @param what one sentence about what the code does, so nobody can be talked into giving it away for something else */
+    public UUID sendSms(UUID userId, String phone, Purpose purpose, String deviceHash, String what) {
         String code = "%06d".formatted(random.nextInt(1_000_000));
         UUID id = create(userId, purpose, key.hashOfCode(purpose + ":" + userId, code), null, deviceHash);
-        String text = appName + " code: " + code + ". It works for 5 minutes. We never ask you for it by phone or message.";
+        String text = appName + " code: " + code + ". " + what + "It works for 5 minutes. We never ask you for it by phone or message.";
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

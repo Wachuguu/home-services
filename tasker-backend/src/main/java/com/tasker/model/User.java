@@ -59,6 +59,10 @@ public class User {
     private Instant approvedAt;
     private Instant passwordResetAt;
 
+    /** Providers only: where the earnings go. Empty: {@link #phoneNumber}. */
+    private String payoutPhone;
+    private Instant payoutPhoneChangedAt;
+
     // Admins only. Changed with SQL in AccountService.
     @Column(insertable = false, updatable = false)
     private String authenticatorSecret;

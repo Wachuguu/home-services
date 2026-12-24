@@ -34,9 +34,15 @@ public class PaymentController {
 
     private final Payments payments;
     private final Refunds refunds;
+    private final Payouts payouts;
+    private final Earnings earnings;
+    private final Differences differences;
     private final ObjectMapper json;
 
-    PaymentController(Payments payments, Refunds refunds, ObjectMapper json) {
+    PaymentController(Payments payments, Refunds refunds, Payouts payouts, Earnings earnings, Differences differences, ObjectMapper json) {
+        this.payouts = payouts;
+        this.earnings = earnings;
+        this.differences = differences;
         this.payments = payments;
         this.refunds = refunds;
         this.json = json;
@@ -63,13 +69,18 @@ public class PaymentController {
         return refunds.of(id, person);
     }
 
+    @GetMapping("/me/earnings")
+    Earnings.Overview earnings(@AuthenticationPrincipal UserPrincipal person) {
+        return earnings.of(person);
+    }
+
     /** Open to everyone, but useless without the secret token. */
     @PostMapping("/hooks/mpesa/{kind}/{token}")
     void message(@PathVariable String kind, @PathVariable String token, @RequestBody String body) {
         String text = (body.length() > LONGEST_MESSAGE ? body.substring(0, LONGEST_MESSAGE) : body).replace("\0", "");
         boolean known = switch (kind) {
             case "stk" -> payments.message(token, text, read(text));
-            case "transfer", "transfer-timeout", "transfer-check" -> refunds.message(kind, token, text, read(text));
+            case "transfer", "transfer-timeout", "transfer-check" -> refunds.message(kind, token, text, read(text)) || payouts.message(kind, token, text, read(text));
             default -> false;
         };
         if (!known) throw new ResourceNotFoundException("Message", "token", "");
@@ -117,5 +128,34 @@ public class PaymentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void retry(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
         refunds.retry(id, admin.getId(), body.reason());
+    }
+
+    @GetMapping("/admin/payouts")
+    List<Payouts.AdminPayout> allPayouts(@RequestParam(required = false) String status) {
+        return payouts.list(status);
+    }
+
+    @PostMapping("/admin/payouts/{id}/recheck")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void recheckPayout(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin) {
+        payouts.recheck(id, admin.getId());
+    }
+
+    @PostMapping("/admin/payouts/{id}/retry")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void retryPayout(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
+        payouts.retry(id, admin.getId(), body.reason());
+    }
+
+    /** What the nightly check could not explain. */
+    @GetMapping("/admin/differences")
+    List<Differences.Difference> differences() {
+        return differences.open();
+    }
+
+    @PostMapping("/admin/differences/{id}/close")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void closeDifference(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal admin, @RequestBody @Valid ReasonBody body) {
+        differences.close(id, admin.getId(), body.reason());
     }
 }

@@ -53,6 +53,9 @@ public class AuthController {
                        @NotBlank(message = "Choose a password.") String newPassword,
                        @Size(max = 200) String deviceId) {}
 
+    record PayoutNumber(@NotBlank(message = "Enter the M-Pesa number.") String phoneNumber,
+                        @NotBlank(message = "Enter your password.") String password, String code) {}
+
     record Refresh(String refreshToken) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -130,6 +133,13 @@ public class AuthController {
     ResponseEntity<Void> verifyPhone(@AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid Code body) {
         accounts.verifyPhone(person.getId(), body.code());
         return ResponseEntity.noContent().build();
+    }
+
+    /** 202: a code is on its way, so send the same again with the code. 200: changed. */
+    @PutMapping("/me/payout-number")
+    ResponseEntity<Void> payoutNumber(@AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid PayoutNumber body, HttpServletRequest request) {
+        return accounts.changePayoutNumber(person.getId(), body.phoneNumber(), body.password(), body.code(), source(request, null))
+                ? ResponseEntity.ok().build() : ResponseEntity.accepted().build();
     }
 
     private static ResponseEntity<Object> answer(HttpStatus done, Login login, HttpServletRequest request) {
