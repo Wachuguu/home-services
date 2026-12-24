@@ -59,6 +59,16 @@ Pictures: `screens/visit-*.png`. All together with notes: `source/Visit.html`. B
 ## Price, changes, return visit and finishing: approved
 Pictures: `screens/job-*.png`. All together with notes: `source/Work.html`. "All good, pay Mary" and "There is a problem" come with Group 7. Built differently: the options for more hours are buttons that wrap, the job page uses "Back", and a change that waits for an answer has "Take it back".
 
+## Money out and problems: proposed, not approved yet
+Pictures: `screens/money-*.png`. All together with notes: `source/Money.html`. Do not build them before the owner says yes.
+
+Rules from the owner for client and provider screens (25 December 2026):
+- One question or fact, one main button, one second button. At most 25 words, without buttons and choices.
+- No timelines or explanations. They go behind "See details" or "Why?", in two short sentences at most.
+- Always keep the amount, the deadline, and how to report a problem.
+- Everyday words. Money and time are facts: "Paid by Thu, 13:02". The other person's name, and "we" only when our team does something.
+- Photos are always optional.
+
 ## Not designed yet
 Rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
 
