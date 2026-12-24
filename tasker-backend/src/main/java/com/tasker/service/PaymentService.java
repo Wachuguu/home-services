@@ -1,5 +1,7 @@
 package com.tasker.service;
 
+import com.tasker.payment.GatewayResult;
+import com.tasker.payment.PaymentGateway;
 import com.tasker.dto.request.InitiatePaymentRequest;
 import com.tasker.dto.response.PaymentResponse;
 import com.tasker.exception.InvalidJobStateException;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,14 +26,14 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final JobRepository jobRepository;
-    private final MpesaService mpesaService;
+    private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
 
     public PaymentService(PaymentRepository paymentRepository, JobRepository jobRepository,
-                          MpesaService mpesaService, NotificationService notificationService) {
+                          PaymentGateway paymentGateway, NotificationService notificationService) {
         this.paymentRepository = paymentRepository;
         this.jobRepository = jobRepository;
-        this.mpesaService = mpesaService;
+        this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
     }
 
@@ -43,13 +46,14 @@ public class PaymentService {
             throw new InvalidJobStateException("Cannot initiate payment for completed or cancelled job");
         }
 
-        Map<String, Object> mpesaResponse = mpesaService.initiateSTKPush(
+        GatewayResult result = paymentGateway.requestPayment(
                 request.phoneNumber(), request.amount(), job.getId().toString());
-
-        String checkoutRequestId = (String) mpesaResponse.get("CheckoutRequestID");
-        if (checkoutRequestId == null) {
-            throw new PaymentException("Failed to initiate payment");
-        }
+        String checkoutRequestId = switch (result) {
+            case GatewayResult.Accepted accepted -> accepted.reference();
+            case GatewayResult.Rejected rejected ->
+                    throw new PaymentException("M-Pesa did not take the request. You have not paid. Please try again.");
+            case GatewayResult.Unknown unknown -> null; // saved as waiting, and never counted as paid
+        };
 
         Payment payment = Payment.builder()
                 .job(job)
@@ -79,10 +83,8 @@ public class PaymentService {
                 payment.setStatus(PaymentStatus.HELD);
                 payment.setEscrowHeldAt(LocalDateTime.now());
                 
-                Map<String, Object> callbackMetadata = (Map<String, Object>) stkCallback.get("CallbackMetadata");
-                // Extract receipt number logic here
-                payment.setMpesaReceiptNumber("DUMMY_RECEIPT"); // Placeholder
-                
+                payment.setMpesaReceiptNumber(receiptNumber(stkCallback));
+
                 Job job = payment.getJob();
                 job.setStatus(JobStatus.IN_PROGRESS);
                 jobRepository.save(job);
@@ -111,7 +113,9 @@ public class PaymentService {
         }
 
         String providerPhone = payment.getProvider().getPhoneNumber();
-        Map<String, Object> result = mpesaService.initiateB2CPayment(providerPhone, payment.getAmount(), "Job completed");
+        if (!(paymentGateway.payOut(providerPhone, payment.getAmount(), "Job completed") instanceof GatewayResult.Accepted)) {
+            throw new PaymentException("The payout was not accepted. The money is still held.");
+        }
 
         payment.setStatus(PaymentStatus.RELEASED);
         payment.setReleasedAt(LocalDateTime.now());
@@ -129,5 +133,17 @@ public class PaymentService {
         Payment payment = paymentRepository.findByJobId(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment", "jobId", jobId));
         return PaymentResponse.fromEntity(payment);
+    }
+
+    private static String receiptNumber(Map<String, Object> stkCallback) {
+        if (stkCallback.get("CallbackMetadata") instanceof Map<?, ?> metadata
+                && metadata.get("Item") instanceof List<?> items) {
+            for (Object item : items) {
+                if (item instanceof Map<?, ?> entry && "MpesaReceiptNumber".equals(entry.get("Name"))) {
+                    return String.valueOf(entry.get("Value"));
+                }
+            }
+        }
+        return null;
     }
 }
