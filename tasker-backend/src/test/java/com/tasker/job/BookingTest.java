@@ -118,6 +118,18 @@ class BookingTest extends IntegrationTest {
     }
 
     @Test
+    void theSizeCanChangeWhileNobodyIsAsked() throws Exception {
+        String job = book();
+        int two = db.queryForObject("SELECT id FROM service_sizes WHERE service_id = ? AND name = '2 bedrooms'", Integer.class, cleaning);
+        assertThat(read(people.call(HttpMethod.PATCH, "jobs/" + job, amina, "{\"sizeId\":" + two + "}"), "$.size")).isEqualTo("2 bedrooms");
+        assertThat(people.call(HttpMethod.PATCH, "jobs/" + job, amina, "{\"sizeId\":99999}").getStatus()).isEqualTo(400);
+        people.call(HttpMethod.PATCH, "jobs/" + job, amina, "{\"sizeId\":" + oneBedroom + "}");
+        ask(job, maryId, 2500);
+        assertThat(people.call(HttpMethod.PATCH, "jobs/" + job, amina, "{\"sizeId\":" + two + "}").getStatus())
+                .as("Mary is looking at one bedroom").isEqualTo(409);
+    }
+
+    @Test
     void aDoubleTapMakesOneJob() throws Exception {
         List<MockHttpServletResponse> both = together(
                 () -> request(amina, cleaningBody(), "same"), () -> request(amina, cleaningBody(), "same"));

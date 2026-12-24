@@ -76,7 +76,7 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs` | client, verified phone | J1 |
 | `POST jobs/{id}/book-again` | the client of a completed job | new J1 with the provider chosen |
 | `GET jobs/{id}`, `jobs/{id}/events` | participants, admin | Records that the client opened the job |
-| `PATCH jobs/{id}` | client, while REQUESTED and no provider is being asked | details, time |
+| `PATCH jobs/{id}` | client, while REQUESTED and no provider is being asked | size, details, time |
 | `GET jobs/{id}/providers?maxPrice&sort` | client | |
 | `POST jobs/{id}/invitations` `{providerId, shownPrice}` | client | J2 |
 | `DELETE jobs/{id}/invitations/current` | client | J4 |
@@ -109,7 +109,8 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `POST jobs/{id}/confirm` | client | J27 |
 | `POST jobs/{id}/problem` `{reason}` | client | J30 |
 | `POST jobs/{id}/review` | client, completed | |
-| `POST jobs/{id}/photos`, `GET jobs/{id}/photos` | participants, by kind and status | |
+| `POST jobs/{id}/photos` (`file`), `DELETE jobs/{id}/photos/{photoId}` | client, while REQUESTED | Up to 5. Location data is removed. Later groups add photos of the visit |
+| `GET jobs/{id}/photos/{photoId}` | client, asked or chosen provider, admin. Not the provider after a cancellation | The IDs are in `photos` of the job |
 
 ### Admin
 

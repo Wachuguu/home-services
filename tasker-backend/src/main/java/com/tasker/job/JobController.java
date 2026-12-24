@@ -1,5 +1,11 @@
 package com.tasker.job;
 
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.http.CacheControl;
+import java.util.Map;
+import java.io.IOException;
 import com.tasker.job.Bookings.Change;
 import com.tasker.job.Bookings.GivenAnswer;
 import com.tasker.job.Bookings.Request;
@@ -29,15 +35,17 @@ public class JobController {
                          @NotBlank(message = "Write a landmark, so the provider finds you.") @Size(max = 200) String landmark,
                          @Size(max = 1000, message = "Use at most 1,000 letters.") String description,
                          @NotNull(message = "Choose a time.") Instant startsAt, @Size(max = 20) List<@Valid @NotNull AnswerBody> answers) {}
-    record ChangeBody(Instant startsAt, @Size(max = 1000) String description,
+    record ChangeBody(Integer sizeId, Instant startsAt, @Size(max = 1000) String description,
                       @Size(min = 1, max = 120) String estate, @Size(min = 1, max = 200) String landmark) {}
     record ChooseBody(@NotNull UUID providerId, @NotNull Integer shownPrice) {}
     record AskBody(@NotNull(message = "Choose a question from the list.") Integer questionId) {}
     record ReplyBody(@NotBlank(message = "Write or choose an answer.") @Size(max = 300) String answer) {}
 
     private final Bookings bookings;
+    private final JobPhotos photos;
 
-    JobController(Bookings bookings) {
+    JobController(Bookings bookings, JobPhotos photos) {
+        this.photos = photos;
         this.bookings = bookings;
     }
 
@@ -72,7 +80,24 @@ public class JobController {
 
     @PatchMapping("/jobs/{id}")
     View change(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid ChangeBody body) {
-        return bookings.change(id, person, new Change(body.startsAt(), body.description(), body.estate(), body.landmark()));
+        return bookings.change(id, person, new Change(body.sizeId(), body.startsAt(), body.description(), body.estate(), body.landmark()));
+    }
+
+    @PostMapping("/jobs/{id}/photos")
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, UUID> addPhoto(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal person, @RequestParam MultipartFile file) throws IOException {
+        return Map.of("id", photos.add(id, person, file.getBytes()));
+    }
+
+    @GetMapping("/jobs/{id}/photos/{photo}")
+    ResponseEntity<byte[]> photo(@PathVariable UUID id, @PathVariable UUID photo, @AuthenticationPrincipal UserPrincipal person) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG).body(photos.open(id, person, photo));
+    }
+
+    @DeleteMapping("/jobs/{id}/photos/{photo}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removePhoto(@PathVariable UUID id, @PathVariable UUID photo, @AuthenticationPrincipal UserPrincipal person) {
+        photos.remove(id, person, photo);
     }
 
     @GetMapping("/jobs/{id}/providers")

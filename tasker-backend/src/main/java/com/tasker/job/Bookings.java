@@ -43,7 +43,7 @@ public class Bookings {
     public record Request(int serviceId, Integer sizeId, Integer hours, Double latitude, Double longitude, Integer areaId,
                           String estate, String landmark, String description, Instant startsAt, List<GivenAnswer> answers) {}
     /** Only what is not null changes. */
-    public record Change(Instant startsAt, String description, String estate, String landmark) {}
+    public record Change(Integer sizeId, Instant startsAt, String description, String estate, String landmark) {}
 
     private static final Duration FARTHEST = Duration.ofDays(90);
 
@@ -153,6 +153,12 @@ public class Bookings {
         Opened opened = access.lock(jobId, person, JobStep.CHOOSE_PROVIDER);
         refuseWhileAsking(jobId);
         Job job = opened.job();
+        if (change.sizeId() != null) {
+            if (job.getPricingType() != PricingType.FIXED || !catalogue.hasSize(job.getService().getId(), change.sizeId())) {
+                throw ApiException.invalid("sizeId", "Choose a size from the list.");
+            }
+            job.setSizeId(change.sizeId());
+        }
         if (change.startsAt() != null) {
             checkTime(change.startsAt());
             job.setStartsAt(change.startsAt());

@@ -32,7 +32,7 @@ public class JobViews {
                        String area, String estate, String landmark, Integer distanceKm,
                        Person client, Provider provider, Integer unitPriceKes, Integer priceKes, Integer youGetKes,
                        Invitation invitation, Instant payBy, List<Asked> questions, List<Question> canAsk,
-                       Set<JobStep> steps, Instant createdAt) {}
+                       Set<JobStep> steps, List<UUID> photos, Instant createdAt) {}
     public record Answer(String question, String answer) {}
     public record Person(UUID id, String name) {}
     public record Provider(UUID id, String name, String photoUrl, BigDecimal rating, int reviews) {}
@@ -49,8 +49,10 @@ public class JobViews {
 
     private final JdbcClient db;
     private final Catalogue catalogue;
+    private final JobPhotos photos;
 
-    JobViews(JdbcClient db, Catalogue catalogue) {
+    JobViews(JdbcClient db, Catalogue catalogue, JobPhotos photos) {
+        this.photos = photos;
         this.db = db;
         this.catalogue = catalogue;
     }
@@ -80,7 +82,7 @@ public class JobViews {
                 job.getUnitPriceKes(), price,
                 worker && price != null && job.getPricingType() != PricingType.QUOTE ? price - price * job.getCommissionPercent() / 100 : null,
                 invitation, job.getPayBy(), questions, role == Role.ASKED ? canAsk(job) : List.of(),
-                steps(job, role, invitation, questions), job.getCreatedAt());
+                steps(job, role, invitation, questions), photos.visibleTo(opened), job.getCreatedAt());
     }
 
     /** The ready-made questions for this service that were not asked yet. */

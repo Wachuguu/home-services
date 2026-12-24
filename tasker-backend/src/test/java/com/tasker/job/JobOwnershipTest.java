@@ -36,6 +36,8 @@ class JobOwnershipTest extends IntegrationTest {
             POST,   jobs/{id}/decline,                REQUESTED
             POST,   jobs/{id}/questions,              REQUESTED
             POST,   jobs/{id}/questions/{id}/answer,  REQUESTED
+            GET,    jobs/{id}/photos/{id},            REQUESTED
+            DELETE, jobs/{id}/photos/{id},            REQUESTED
             POST,   jobs/{id}/withdraw,               ACCEPTED
             POST,   jobs/{id}/cancel,                 ACCEPTED
             POST,   payments/initiate,                ACCEPTED
