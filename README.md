@@ -45,7 +45,7 @@ The `dev` profile needs no keys. Without M-Pesa sandbox keys, a payment request 
 cd tasker-frontend
 flutter pub get
 flutter run -d linux                          # a desktop window
-flutter run -d web-server --web-port 3000     # or: open http://localhost:3000 in a browser
+flutter run --profile -d web-server --web-port 3000   # or: open http://localhost:3000 in a browser (starting takes 1 to 2 minutes)
 ```
 On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/v1/`.
 
