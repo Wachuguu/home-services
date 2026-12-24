@@ -3,7 +3,6 @@ package com.tasker.model;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -21,7 +20,6 @@ public class ServiceCategory {
     private String name;
     private String description;
     private String iconName;
-    private BigDecimal basePrice;
 
     /** Clients can only see and book visible services. */
     private boolean visible;

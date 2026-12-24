@@ -1,5 +1,6 @@
 package com.tasker.service;
 
+import com.tasker.catalogue.Catalogue;
 import com.tasker.job.JobAccess;
 import com.tasker.job.JobAction;
 import com.tasker.security.UserPrincipal;
@@ -41,13 +42,15 @@ public class JobService {
     private final LocationService locationService;
     private final NotificationService notificationService;
     private final JobAccess jobAccess;
+    private final Catalogue catalogue;
     private final Clock clock;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     public JobService(JobRepository jobRepository, UserRepository userRepository,
                       ServiceCategoryRepository serviceCategoryRepository,
                       LocationService locationService, NotificationService notificationService,
-                      JobAccess jobAccess, Clock clock) {
+                      JobAccess jobAccess, Catalogue catalogue, Clock clock) {
+        this.catalogue = catalogue;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.serviceCategoryRepository = serviceCategoryRepository;
@@ -68,6 +71,7 @@ public class JobService {
         ServiceCategory category = serviceCategoryRepository.findByIdAndVisibleTrue(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("ServiceCategory", "id", request.categoryId()));
 
+        catalogue.requireServed(request.latitude(), request.longitude());
         Point location = geometryFactory.createPoint(new Coordinate(request.longitude(), request.latitude()));
 
         Job job = Job.builder()

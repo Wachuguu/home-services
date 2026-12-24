@@ -9,8 +9,6 @@ public record ProviderMatchResponse(
         Double distanceKm,
         BigDecimal rating,
         Integer totalReviews,
-        BigDecimal hourlyRate,
-        Integer experienceYears,
-        Boolean verified,
+        Integer priceKes,
         String profileImageUrl
 ) {}

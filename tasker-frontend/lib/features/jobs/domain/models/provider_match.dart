@@ -4,9 +4,8 @@ class ProviderMatch {
   final double distanceKm;
   final double rating;
   final int totalReviews;
-  final double? hourlyRate;
-  final int? experienceYears;
-  final bool verified;
+  /// The lowest price this provider asks for the service.
+  final int? priceKes;
   final String? profileImageUrl;
 
   const ProviderMatch({
@@ -15,9 +14,7 @@ class ProviderMatch {
     required this.distanceKm,
     required this.rating,
     required this.totalReviews,
-    this.hourlyRate,
-    this.experienceYears,
-    this.verified = false,
+    this.priceKes,
     this.profileImageUrl,
   });
 
@@ -30,9 +27,7 @@ class ProviderMatch {
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
       totalReviews: (json['totalReviews'] as num?)?.toInt() ?? 0,
-      hourlyRate: (json['hourlyRate'] as num?)?.toDouble(),
-      experienceYears: (json['experienceYears'] as num?)?.toInt(),
-      verified: json['verified'] ?? false,
+      priceKes: (json['priceKes'] as num?)?.toInt(),
       profileImageUrl: json['profileImageUrl'],
     );
   }
@@ -44,9 +39,7 @@ class ProviderMatch {
       'distanceKm': distanceKm,
       'rating': rating,
       'totalReviews': totalReviews,
-      'hourlyRate': hourlyRate,
-      'experienceYears': experienceYears,
-      'verified': verified,
+      'priceKes': priceKes,
       'profileImageUrl': profileImageUrl,
     };
   }

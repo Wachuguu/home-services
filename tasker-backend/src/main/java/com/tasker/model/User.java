@@ -7,10 +7,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -71,8 +69,4 @@ public class User {
 
     @LastModifiedDate
     private Instant updatedAt;
-
-    @OneToMany(mappedBy = "provider")
-    @JsonIgnore
-    private List<ProviderSkill> skills;
 }

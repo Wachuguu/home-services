@@ -54,9 +54,7 @@ public class LocationService {
                     distanceKm,
                     p.getRating(),
                     p.getTotalReviews(),
-                    p.getHourlyRate(),
-                    p.getExperienceYears(),
-                    p.getVerified(),
+                    p.getPriceKes(),
                     p.getProfileImageUrl()
             ));
         }

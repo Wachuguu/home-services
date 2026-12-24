@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/providers")
+@RequestMapping("/api/v1")
 public class ProviderController {
 
     private final LocationService locationService;
@@ -43,7 +43,7 @@ public class ProviderController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/nearby")
+    @GetMapping("/providers/nearby")
     public ResponseEntity<List<ProviderMatchResponse>> getNearbyProviders(
             @RequestParam Integer categoryId,
             @RequestParam double lat,

@@ -35,7 +35,7 @@ class FakeServer implements HttpClientAdapter {
     switch (options.path) {
       case 'services':
         return _json(200, [
-          {'id': 1, 'name': 'House cleaning', 'description': 'Your home cleaned', 'iconName': 'cleaning', 'basePrice': 1000}
+          {'id': 1, 'name': 'House cleaning', 'description': 'Your home cleaned', 'iconName': 'cleaning', 'fromKes': 1000}
         ]);
       case 'auth/login':
         if (loginAnswer != null) return _json(202, loginAnswer!);

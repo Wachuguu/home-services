@@ -65,11 +65,10 @@ class ProviderMatchCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (provider.verified) ...[
-                          const SizedBox(width: 4),
-                          const Icon(Icons.verified,
-                              color: AppColors.primaryBlueLight, size: 16),
-                        ],
+                        // Only checked providers are ever listed.
+                        const SizedBox(width: 4),
+                        const Icon(Icons.verified,
+                            color: AppColors.primaryBlueLight, size: 16),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -104,30 +103,15 @@ class ProviderMatchCard extends StatelessWidget {
               ),
             ],
           ),
-          if (provider.hourlyRate != null || provider.experienceYears != null) ...[
+          if (provider.priceKes != null) ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                if (provider.hourlyRate != null)
-                  Text(
-                    'KES ${provider.hourlyRate!.toStringAsFixed(0)}/hr',
-                    style: const TextStyle(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                if (provider.hourlyRate != null &&
-                    provider.experienceYears != null)
-                  const Text(' • ',
-                      style: TextStyle(color: AppColors.textMuted)),
-                if (provider.experienceYears != null)
-                  Text(
-                    '${provider.experienceYears} yrs exp',
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 13),
-                  ),
-              ],
+            Text(
+              'From KES ${provider.priceKes}',
+              style: const TextStyle(
+                color: AppColors.success,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
             ),
           ],
           const SizedBox(height: 16),

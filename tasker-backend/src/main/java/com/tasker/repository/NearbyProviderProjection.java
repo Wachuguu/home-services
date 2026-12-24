@@ -9,8 +9,6 @@ public interface NearbyProviderProjection {
     Double getDistanceMeters();
     BigDecimal getRating();
     Integer getTotalReviews();
-    BigDecimal getHourlyRate();
-    Integer getExperienceYears();
-    Boolean getVerified();
+    Integer getPriceKes();
     String getProfileImageUrl();
 }

@@ -1,8 +1,8 @@
 package com.tasker.provider;
 
+import com.tasker.catalogue.Catalogue.Price;
 import com.tasker.provider.ProviderApplications.FileKind;
 import com.tasker.provider.ProviderApplications.Mine;
-import com.tasker.provider.ProviderApplications.Offer;
 import com.tasker.provider.ProviderApplications.Referee;
 import com.tasker.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -27,7 +27,7 @@ import java.util.List;
 @PreAuthorize("hasRole('PROVIDER')")
 public class ApplicationController {
 
-    record OfferBody(@NotNull Integer serviceId,
+    record OfferBody(@NotNull Integer serviceId, Integer sizeId,
                      @NotNull @Min(value = 1, message = "Enter your price.") @Max(1_000_000) Integer priceKes) {}
 
     record RefereeBody(@NotBlank(message = "Enter a name.") @Size(max = 100) String name,
@@ -51,7 +51,7 @@ public class ApplicationController {
     @ResponseStatus(HttpStatus.CREATED)
     void submit(@AuthenticationPrincipal UserPrincipal person, @RequestBody @Valid Application body) {
         applications.submit(person.getId(),
-                body.services().stream().map(offer -> new Offer(offer.serviceId(), offer.priceKes())).toList(),
+                body.services().stream().map(offer -> new Price(offer.serviceId(), offer.sizeId(), offer.priceKes())).toList(),
                 body.referees().stream().map(referee -> new Referee(referee.name(), referee.phoneNumber())).toList());
     }
 

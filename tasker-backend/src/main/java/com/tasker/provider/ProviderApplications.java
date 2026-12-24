@@ -3,6 +3,8 @@ package com.tasker.provider;
 import com.tasker.account.PhoneNumbers;
 import com.tasker.account.ServerKey;
 import com.tasker.admin.AdminActions;
+import com.tasker.catalogue.Catalogue;
+import com.tasker.catalogue.Catalogue.Price;
 import com.tasker.exception.ApiException;
 import com.tasker.exception.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -26,7 +28,6 @@ public class ProviderApplications {
 
     public enum FileKind { ID_FRONT, ID_BACK, SELFIE }
 
-    public record Offer(int serviceId, int priceKes) {}
     public record Referee(String name, String phoneNumber) {}
     /** What the provider sees. NONE means nothing was sent yet. */
     public record Mine(String status, String reason, Instant submittedAt, List<FileKind> photos) {}
@@ -41,9 +42,11 @@ public class ProviderApplications {
     private final JdbcClient db;
     private final ServerKey key;
     private final AdminActions actions;
+    private final Catalogue catalogue;
     private final Clock clock;
 
-    public ProviderApplications(JdbcClient db, ServerKey key, AdminActions actions, Clock clock) {
+    public ProviderApplications(JdbcClient db, ServerKey key, AdminActions actions, Catalogue catalogue, Clock clock) {
+        this.catalogue = catalogue;
         this.db = db;
         this.key = key;
         this.actions = actions;
@@ -72,7 +75,7 @@ public class ProviderApplications {
                 .params(providerId, kind.name(), key.encrypt(content), now()).update();
     }
 
-    public void submit(UUID providerId, List<Offer> offers, List<Referee> referees) {
+    public void submit(UUID providerId, List<Price> prices, List<Referee> referees) {
         String ownPhone = lockProvider(providerId);
         refuseWhenOpen(providerId);
         if (photos(providerId).size() < FileKind.values().length) {
@@ -93,15 +96,7 @@ public class ProviderApplications {
             db.sql("INSERT INTO application_referees (application_id, name, phone_number) VALUES (?, ?, ?)")
                     .params(application, referee.name().trim(), PhoneNumbers.require(referee.phoneNumber())).update();
         }
-        db.sql("DELETE FROM provider_skills WHERE provider_id = ?").param(providerId).update();
-        for (Offer offer : offers) {
-            int saved = db.sql("INSERT INTO provider_skills (provider_id, category_id, hourly_rate, verified) "
-                            + "SELECT ?, id, ?, false FROM services WHERE id = ? AND visible ON CONFLICT DO NOTHING")
-                    .params(providerId, offer.priceKes(), offer.serviceId()).update();
-            if (saved != 1) {
-                throw ApiException.invalid("services", "Choose each service once, from the list.");
-            }
-        }
+        catalogue.savePrices(providerId, prices);
     }
 
     // ---- the admin
@@ -120,8 +115,8 @@ public class ProviderApplications {
                         + "ON a.id = r.application_id WHERE a.provider_id = ? AND a.submitted_at = ? ORDER BY r.name")
                 .params(providerId, Timestamp.from(summary.submittedAt()))
                 .query((row, n) -> new Referee(row.getString(1), row.getString(2))).list();
-        List<OfferedService> services = db.sql("SELECT s.name, p.hourly_rate FROM provider_skills p JOIN services s "
-                        + "ON s.id = p.category_id WHERE p.provider_id = ? ORDER BY s.name").param(providerId)
+        List<OfferedService> services = db.sql("SELECT concat_ws(', ', s.name, z.name), p.price_kes FROM provider_prices p JOIN services s "
+                        + "ON s.id = p.service_id LEFT JOIN service_sizes z ON z.id = p.size_id WHERE p.provider_id = ? ORDER BY s.id, z.id").param(providerId)
                 .query((row, n) -> new OfferedService(row.getString(1), row.getInt(2))).list();
         int openJobs = db.sql("SELECT count(*) FROM jobs WHERE provider_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')")
                 .param(providerId).query(Integer.class).single();
@@ -143,7 +138,6 @@ public class ProviderApplications {
         }
         decide(providerId, "APPROVED", reason);
         db.sql("UPDATE users SET approved_at = ? WHERE id = ?").params(now(), providerId).update();
-        db.sql("UPDATE provider_skills SET verified = true WHERE provider_id = ?").param(providerId).update();
         actions.record(adminId, "APPROVE_PROVIDER", providerId, reason);
     }
 

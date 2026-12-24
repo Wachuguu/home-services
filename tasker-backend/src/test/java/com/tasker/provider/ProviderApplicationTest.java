@@ -31,11 +31,12 @@ class ProviderApplicationTest extends IntegrationTest {
 
     private String dan, admin;
     private UUID danId, adminId;
-    private int cleaning;
+    private int cleaning, bedsitter;
 
     @BeforeEach
     void danWantsToWork() throws Exception {
         cleaning = db.queryForObject("SELECT id FROM services WHERE name = 'House cleaning'", Integer.class);
+        bedsitter = db.queryForObject("SELECT id FROM service_sizes WHERE service_id = ? AND name = 'Bedsitter'", Integer.class, cleaning);
         dan = people.verified("Dan", "0711000002", "PROVIDER");
         danId = db.queryForObject("SELECT id FROM users", UUID.class);
         db.update("UPDATE users SET location = ST_SetSRID(ST_MakePoint(36.76, -1.39), 4326)::geography");
@@ -211,9 +212,9 @@ class ProviderApplicationTest extends IntegrationTest {
 
     private String application(String referee1, String referee2, int service, int price) {
         return """
-                {"services":[{"serviceId":%d,"priceKes":%d}],
+                {"services":[{"serviceId":%d,"sizeId":%d,"priceKes":%d}],
                  "referees":[{"name":"Ref One","phoneNumber":"%s"},{"name":"Ref Two","phoneNumber":"%s"}]}"""
-                .formatted(service, price, referee1, referee2);
+                .formatted(service, bedsitter, price, referee1, referee2);
     }
 
     private int submit(String body) throws Exception {

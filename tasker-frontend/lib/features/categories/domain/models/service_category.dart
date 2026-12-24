@@ -5,14 +5,16 @@ class ServiceCategory {
   final String name;
   final String description;
   final String iconName;
-  final double basePrice;
+
+  /// The lowest price today. Empty when nobody offers this service.
+  final int? fromKes;
 
   ServiceCategory({
     required this.id,
     required this.name,
     required this.description,
     required this.iconName,
-    required this.basePrice,
+    this.fromKes,
   });
 
   factory ServiceCategory.fromJson(Map<String, dynamic> json) {
@@ -21,9 +23,7 @@ class ServiceCategory {
       name: json['name'] ?? '',
       description: json['description'] ?? '',
       iconName: json['iconName'] ?? '',
-      basePrice: json['basePrice'] != null
-          ? (json['basePrice'] is num ? (json['basePrice'] as num).toDouble() : double.tryParse(json['basePrice'].toString()) ?? 0.0)
-          : 0.0,
+      fromKes: (json['fromKes'] as num?)?.toInt(),
     );
   }
 

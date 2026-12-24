@@ -22,19 +22,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "u.rating AS rating, " +
             "u.total_reviews AS total_reviews, " +
             "u.profile_image_url AS profile_image_url, " +
-            "ps.hourly_rate AS hourly_rate, " +
-            "ps.experience_years AS experience_years, " +
-            "ps.verified AS verified, " +
+            "min(o.price_kes) AS price_kes, " +
             "ST_Distance(u.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography) AS distance_meters " +
             "FROM users u " +
-            "JOIN provider_skills ps ON u.id = ps.provider_id " +
-            "JOIN services s ON s.id = ps.category_id AND s.visible " +
-            "WHERE u.role = 'PROVIDER' " +
-            "AND u.is_available = true AND u.status = 'ACTIVE' AND u.phone_verified_at IS NOT NULL AND u.approved_at IS NOT NULL " +
-            "AND ps.category_id = :categoryId AND ps.verified " +
+            "JOIN offers o ON o.provider_id = u.id " +
+            "WHERE o.service_id = :categoryId " +
             "AND u.location IS NOT NULL " +
             "AND ST_DWithin(u.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, :radiusMeters) " +
-            "ORDER BY distance_meters ASC " +
+            "GROUP BY u.id ORDER BY distance_meters ASC " +
             "LIMIT :limit", nativeQuery = true)
     List<NearbyProviderProjection> findNearbyAvailableProvidersByCategory(
             @Param("categoryId") Integer categoryId,

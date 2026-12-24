@@ -4,7 +4,6 @@ import com.tasker.dto.request.UpdateLocationRequest;
 import com.tasker.dto.response.UserResponse;
 import com.tasker.exception.ResourceNotFoundException;
 import com.tasker.model.User;
-import com.tasker.repository.ProviderSkillRepository;
 import com.tasker.repository.UserRepository;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -19,12 +18,10 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final ProviderSkillRepository providerSkillRepository;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
-    public UserService(UserRepository userRepository, ProviderSkillRepository providerSkillRepository) {
+    public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
-        this.providerSkillRepository = providerSkillRepository;
     }
 
     @Transactional

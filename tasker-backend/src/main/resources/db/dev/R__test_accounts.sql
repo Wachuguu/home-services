@@ -19,25 +19,23 @@ FROM (VALUES
 ) AS a (email, full_name, phone, role, lng, lat, available)
 ON CONFLICT (email) DO NOTHING;
 
-INSERT INTO provider_skills (provider_id, category_id, experience_years, hourly_rate, verified)
-SELECT u.id, s.id, k.years, k.rate, true
+INSERT INTO provider_prices (provider_id, service_id, size_id, price_kes)
+SELECT u.id, s.id, z.id, k.price
 FROM (VALUES
-    ('dan@test.com', 'House cleaning', 5, 1500),
-    ('dan@test.com', 'Plumbing', 5, 500),
-    ('eve@test.com', 'House cleaning', 3, 1200),
-    ('eve@test.com', 'Cleaning help', 3, 300),
-    ('frank@test.com', 'House cleaning', 6, 1800),
-    ('frank@test.com', 'TV mounting', 6, 1000),
-    ('grace@test.com', 'House cleaning', 8, 2000),
-    ('grace@test.com', 'Cleaning help', 5, 400),
-    ('hassan@test.com', 'Cleaning help', 4, 350),
-    ('hassan@test.com', 'Plumbing', 7, 800),
-    ('irene@test.com', 'House cleaning', 12, 1600)
-) AS k (email, service, years, rate)
+    ('dan@test.com', 'House cleaning', 'Bedsitter', 1500), ('dan@test.com', 'House cleaning', '1 bedroom', 2500),
+    ('dan@test.com', 'House cleaning', '2 bedrooms', 4000), ('dan@test.com', 'Plumbing', NULL, 500),
+    ('eve@test.com', 'House cleaning', 'Bedsitter', 1200), ('eve@test.com', 'House cleaning', '1 bedroom', 2000),
+    ('eve@test.com', 'Cleaning help', NULL, 300),
+    ('frank@test.com', 'House cleaning', '1 bedroom', 2800), ('frank@test.com', 'House cleaning', '2 bedrooms', 4500),
+    ('frank@test.com', 'House cleaning', '3 bedrooms', 6500),
+    ('grace@test.com', 'House cleaning', '1 bedroom', 3000), ('grace@test.com', 'Cleaning help', NULL, 400),
+    ('hassan@test.com', 'Cleaning help', NULL, 350), ('hassan@test.com', 'Plumbing', NULL, 800),
+    ('irene@test.com', 'House cleaning', 'Bedsitter', 1600)
+) AS k (email, service, size, price)
 JOIN users u ON u.email = k.email
 JOIN services s ON s.name = k.service
-ON CONFLICT (provider_id, category_id) DO NOTHING;
+LEFT JOIN service_sizes z ON z.service_id = s.id AND z.name = k.size
+ON CONFLICT DO NOTHING;
 
--- Verified, so that you can book at once. Sign up with a new number to see the SMS code step.
 UPDATE users SET approved_at = now() WHERE email LIKE '%@test.com' AND role = 'PROVIDER' AND approved_at IS NULL;
 UPDATE users SET phone_verified_at = now() WHERE email LIKE '%@test.com' AND phone_verified_at IS NULL;
