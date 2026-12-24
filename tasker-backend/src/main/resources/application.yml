@@ -21,6 +21,9 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expiration-ms: 86400000
+  web:
+    # Only needed when the website has a different address from this server. Exact addresses, comma between them.
+    allowed-origins: ${WEB_ALLOWED_ORIGINS:}
   search:
     default-radius-km: 10
 

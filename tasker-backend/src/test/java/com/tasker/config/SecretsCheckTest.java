@@ -63,6 +63,12 @@ class SecretsCheckTest {
         assertThatThrownBy(this::check).hasMessageContaining("mpesa.base-url");
     }
 
+    @Test
+    void refusesToOpenTheApiToEveryWebsite() {
+        settings.setProperty("app.web.allowed-origins", "https://*");
+        assertThatThrownBy(this::check).hasMessageContaining("app.web.allowed-origins");
+    }
+
     private void check() {
         new SecretsCheck(settings).afterPropertiesSet();
     }

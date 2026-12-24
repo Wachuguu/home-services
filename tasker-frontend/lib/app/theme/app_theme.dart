@@ -6,7 +6,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: 'Inter',
+      fontFamily: 'Plus Jakarta Sans',
       scaffoldBackgroundColor: AppColors.backgroundPrimary,
       cardColor: AppColors.backgroundSurface,
       colorScheme: ColorScheme.fromSeed(

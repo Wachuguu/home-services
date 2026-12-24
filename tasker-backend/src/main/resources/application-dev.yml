@@ -10,6 +10,8 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:development-only-not-a-secret-0123456789}
+  web:
+    allowed-origins: "http://localhost:[*]"
 
 logging:
   level:

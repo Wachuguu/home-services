@@ -73,7 +73,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Hello, $name 👋', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text('Hello, $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const Row(
                       children: [
                         Icon(Icons.location_on, size: 14, color: AppColors.primaryBlueLight),

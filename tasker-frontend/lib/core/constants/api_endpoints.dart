@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class ApiEndpoints {
   static String get baseUrl {
@@ -6,7 +6,14 @@ class ApiEndpoints {
     if (envUrl.isNotEmpty) {
       return envUrl.endsWith('/') ? envUrl : '$envUrl/';
     }
-    return Platform.isAndroid ? 'http://10.0.2.2:8080/api/' : 'http://localhost:8080/api/';
+    if (kReleaseMode) {
+      // The website is served from the same address as the server.
+      if (kIsWeb) return '/api/';
+      throw StateError('Build the app with --dart-define=API_BASE_URL=https://...');
+    }
+    // An Android emulator reaches this computer at 10.0.2.2.
+    final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
+    return 'http://$host:8080/api/';
   }
   
   static const String register = 'auth/register';

@@ -18,7 +18,7 @@ stop() {
 }
 trap stop EXIT
 
-docker run -d --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_DB=check \
+docker run -d --name "$name" --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=check -e POSTGRES_DB=check \
   -p 127.0.0.1::5432 postgis/postgis:16-3.4 >/dev/null
 dbport=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://')
 for _ in $(seq 60); do

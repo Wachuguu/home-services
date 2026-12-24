@@ -38,26 +38,16 @@ cd tasker-backend
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-**Environment Variables (Optional):**
-If you want to test M-Pesa or Firebase, you can pass the following environment variables before running the backend:
-* `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `MPESA_CALLBACK_BASE_URL` (Requires Ngrok for local testing)
-* `JWT_SECRET` (For overriding the default dev JWT secret)
-
-For Firebase, generate a service account JSON and place it in the project root, then update `app.firebase.config.path` in `application.yml`.
+The `dev` profile needs no keys. Without M-Pesa sandbox keys, a payment request fails with a clear message. To try the sandbox, set `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `MPESA_SHORTCODE` and `MPESA_CALLBACK_BASE_URL` before starting. Never write keys into a file in this repository.
 
 ### 3. Run the Flutter Frontend
-Before running the frontend, you must add your Google Maps API key to the Android manifest.
-
-1. Open `tasker-frontend/android/app/src/main/AndroidManifest.xml`.
-2. Find the `<meta-data android:name="com.google.android.geo.API_KEY" .../>` tag and replace `YOUR_API_KEY_HERE` with your actual Google Maps API key.
-3. (Optional) Run `flutterfire configure` if you want to set up your own Firebase project for push notifications.
-
-Run the app:
 ```bash
 cd tasker-frontend
 flutter pub get
-flutter run -d linux   # a desktop window; or leave out '-d linux' to pick a phone
+flutter run -d linux                          # a desktop window
+flutter run -d web-server --web-port 3000     # or: open http://localhost:3000 in a browser
 ```
+On a real phone, or to use another server, add `--dart-define=API_BASE_URL=http://<your computer's address>:8080/api/`.
 
 ### 4. Test Accounts
 The database is pre-seeded with users centered around Ongata Rongai. All passwords are `password123`.
@@ -68,5 +58,19 @@ The database is pre-seeded with users centered around Ongata Rongai. All passwor
 
 ---
 
+## Checks
+GitHub Actions runs these on every push. You can run the same scripts here (Docker must be running):
+
+| Script | Checks |
+|---|---|
+| `scripts/check-backend.sh` | Builds the server and runs all its tests on a real PostgreSQL |
+| `scripts/check-migrations.sh` | The finished server starts on an empty database |
+| `scripts/check-app.sh` | App analysis and tests |
+| `scripts/check-android.sh` | The Android app builds (needs the Android SDK) |
+| `scripts/check-website.sh` | The website opens in Chrome, is small enough, and works offline |
+| `scripts/check-safety.sh` | No committed secrets, unsafe libraries, or fakes in the finished server |
+
+If Chrome has another name on your computer, set `CHROME_EXECUTABLE` first.
+
 ## Deployment
-A `render.yaml` blueprint is included in the `tasker-backend` folder for easy 1-click deployment to [Render](https://render.com), which will provision both the Web Service (Docker runtime) and a managed PostgreSQL database.
+`render.yaml` describes the server and its database for [Render](https://render.com). The server refuses to start until every secret in `.env.example` is set there. Only the M-Pesa sandbox is accepted.

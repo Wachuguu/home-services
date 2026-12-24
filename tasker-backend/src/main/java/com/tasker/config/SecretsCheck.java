@@ -46,6 +46,9 @@ public class SecretsCheck implements InitializingBean {
             problems.add("app.jwt.secret needs at least 32 characters");
         }
         if (!environment.acceptsProfiles(Profiles.of("dev"))) {
+            if (environment.getProperty("app.web.allowed-origins", "").contains("*")) {
+                problems.add("app.web.allowed-origins must list exact addresses, without *");
+            }
             for (String name : REQUIRED) {
                 String value = environment.getProperty(name, "");
                 if (value.isBlank()) {

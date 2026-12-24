@@ -6,7 +6,6 @@ import '../../../../core/utils/validators.dart';
 import '../controllers/auth_controller.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/gradient_button.dart';
-import 'package:intl_phone_field/intl_phone_field.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -25,7 +24,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   
   String _selectedRole = 'CLIENT';
   bool _acceptTerms = false;
-  String _fullPhoneNumber = '';
 
   String? _emailError;
   String? _phoneError;
@@ -43,7 +41,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ref.read(authControllerProvider.notifier).register(
         fullName: _nameController.text.trim(),
         email: _emailController.text.trim(),
-        phoneNumber: _fullPhoneNumber,
+        phoneNumber: Validators.kenyanPhone(_phoneController.text)!,
         password: _passwordController.text,
         role: _selectedRole,
       );
@@ -140,15 +138,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 errorText: _emailError,
               ),
               const SizedBox(height: 16),
-              IntlPhoneField(
-                decoration: InputDecoration(
-                  labelText: 'Phone Number',
-                  errorText: _phoneError,
-                ),
-                initialCountryCode: 'US',
-                onChanged: (phone) {
-                  _fullPhoneNumber = phone.completeNumber;
-                },
+              AuthTextField(
+                controller: _phoneController,
+                label: 'Phone Number',
+                hint: '0712 345 678',
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                validator: Validators.validatePhone,
+                errorText: _phoneError,
               ),
               const SizedBox(height: 16),
               AuthTextField(

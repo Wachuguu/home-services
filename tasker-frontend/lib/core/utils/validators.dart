@@ -12,10 +12,17 @@ class Validators {
     return null;
   }
 
+  /// Accepts 0712 345 678, 712345678, 254712345678 and +254712345678.
+  /// Returns +254712345678, or null if it is not a Kenyan mobile number.
+  static String? kenyanPhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[\s()-]'), '');
+    final match = RegExp(r'^(?:\+?254|0)?([17]\d{8})$').firstMatch(digits);
+    return match == null ? null : '+254${match.group(1)}';
+  }
+
   static String? validatePhone(String? value) {
-    if (value == null || value.isEmpty) return 'Phone number is required';
-    final regex = RegExp(r'^254\d{9}$');
-    if (!regex.hasMatch(value)) return 'Enter a valid Kenyan phone number (e.g. 254...)';
+    if (value == null || value.trim().isEmpty) return 'Phone number is required';
+    if (kenyanPhone(value) == null) return 'Enter a Kenyan mobile number, for example 0712 345 678';
     return null;
   }
 
