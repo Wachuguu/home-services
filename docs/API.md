@@ -44,7 +44,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 |---|---|
 | `POST auth/register`, `verify-otp`, `resend-otp` | Register always answers 202, so nobody can test which numbers have accounts |
 | `POST auth/login`, `refresh`, `logout`, `password-reset` | Limited per phone number |
-| `GET services` | Visible services, sizes, questions |
+| `GET services` | Visible services, sizes, questions, and the lowest and highest current price in the area. No provider details |
 | `GET health` | |
 | `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed |
 | `POST links/{linkId}/opened` | Random ID, sent by the page once it is open. Evidence only, shows no job data |
@@ -222,7 +222,8 @@ Keys come from environment variables. `.env.example` lists names without values.
 
 | Topic | Rule |
 |---|---|
-| Sessions | 15-minute access token. 30-day refresh token that changes on each use |
+| Rules | All account rules are in [SECURITY.md](SECURITY.md) |
+| Sessions | 15-minute access token. Refresh token that changes on each use and lasts 30 days from the last use. Admins: 15 minutes without activity, 8 hours in total |
 | Token storage | Android: secure storage. Website: a cookie that page scripts cannot read |
 | CORS | Same domain in production, so none is needed. Otherwise an exact list, never "all" |
 | SMS codes | 5 tries, 5 minutes, 3 per hour per number, and a daily limit for the whole system |

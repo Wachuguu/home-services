@@ -14,15 +14,22 @@ Status: **Approved on 24 December 2026.**
 
 ## Accounts
 
-**ACC-01** As a new user, I want to join with a verified phone number, so that both sides know the other is real. (A-18, A-23)
+**ACC-01** As a new user, I want to join easily with one verified phone number, so that both sides know the other is real. (A-18, A-23, A-28)
+- Services, sizes and the range of current prices can be seen without an account. No provider's name or phone number is in that answer.
+- A client enters an SMS code once, at the first booking, and never again for later bookings.
 - `0712...`, `+254712...` and `254712...` count as one number. A second sign-up with it creates no account.
 - A client cannot book, and a provider cannot take a job, until the SMS code is entered.
 - An expired code, or any code after 5 wrong tries, is refused.
 - Sign-up cannot create an admin.
 
-**ACC-02** As a user, I want safe login, so that nobody else uses my account.
+**ACC-02** As a user, I want safe login that stays out of my way, so that nobody else uses my account. (A-28, SECURITY.md)
+- A user who is active at least once every 30 days is never asked to log in again. After 30 days without activity they are.
+- Renewing the login is silent. If it fails during a booking, what was typed is kept and the user continues after logging in.
+- A login with the right password asks for an SMS code only when SECURITY.md calls it suspicious.
+- A password under 10 characters or on the common list is refused. Any other is accepted, without symbol rules, and it can be pasted.
+- No extra code is asked when paying.
 - A wrong password and an unknown account give the same answer, never a 500.
-- After 5 failed logins in 15 minutes the next is refused, even with the right password.
+- After 5 failed logins in 15 minutes the next is refused, even with the right password, and the message offers a password reset.
 - After logout or suspension the old session is refused, and the app goes to the login screen.
 - Opening the app without signal keeps the user logged in.
 - A slow connection at start does not send a logged-in user to the login screen.

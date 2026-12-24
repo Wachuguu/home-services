@@ -4,7 +4,7 @@ Status: **Approved on 24 December 2026.**
 
 ## Summary
 
-- **You decided** 27 things. They are A-01 to A-27 below, with the reasons and what we rejected.
+- **You decided** 28 things. They are A-01 to A-28 below, with the reasons and what we rejected.
 - **I proposed** the smaller numbers and rules you did not discuss, and you accepted them for now. They are all in one table, "Proposed values", so you can change any of them in one place.
 - **Technical choices** (B-01 to B-17) do not change your business rules.
 - **Still open:** whether you may hold client money. Version 1 stays in the M-Pesa sandbox until that is settled.
@@ -328,6 +328,11 @@ All these numbers can be changed by an admin.
 ### A-27 Proposed values accepted (24 December 2026)
 **Decision:** the "Proposed values" are accepted for now. Values marked "Setting" can be changed later by an admin.
 
+### A-28 Strong but mostly invisible security (24 December 2026)
+**Decision:** the rules in [SECURITY.md](SECURITY.md). In short: browsing needs no account, clients verify their phone once at the first booking, logins last 30 days of activity, extra checks appear only when risk is high, and admin accounts stay strict.
+**Rule for the future:** every security step a person can see must name the attack it stops, or it is removed. Checks on the server are never removed to make things easier.
+**Why:** steps without a reason make people leave, and do not make them safer.
+
 ## Technical decisions
 
 | ID | Decision | Rejected | Why |
@@ -344,7 +349,7 @@ All these numbers can be changed by an admin.
 | B-10 | Fake M-Pesa and SMS exist only in test code | A setting that switches them on | A wrong setting cannot enable what is not there |
 | B-11 | Queues and timers live in PostgreSQL | Redis or a message broker | Nothing new to pay for or run |
 | B-12 | The start code is calculated from a server key | Storing it, or a hash of it | The client can reopen it. 10,000 hashes are easy to guess |
-| B-13 | Log in with phone and password. SMS codes only for sign-up, reset and payout changes | An SMS code at every login | Cost, and SMS outages |
+| B-13 | Log in with phone and password. SMS codes only for the first booking or job, suspicious logins, reset and payout changes | An SMS code at every login | Cost, and SMS outages |
 | B-14 | Website and API share one domain | Two domains | No cross-origin access needed in production. Whether Render can route `/api` this way is UNVERIFIED |
 | B-15 | No map inside the app. "Directions" opens the phone's map app | A map on each screen | Maps use data and may cost money. **Cost:** job locations are less exact |
 | B-16 | We write our own offline worker for the website, and it never stores API answers | Flutter's built-in one | The one in our test build only removes itself |

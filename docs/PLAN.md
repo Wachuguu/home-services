@@ -46,11 +46,11 @@ Commit the documents, start the backend, database and app, and fix only what sto
 
 | Task | What | Requirements |
 |---|---|---|
-| 2.1 **T** | Sign-up with SMS code, phone formats | ACC-01 |
-| 2.2 **T** | Login, sessions, limits, logout | ACC-02 |
+| 2.1 **T** | Sign-up, phone formats, SMS code once at the first booking or job, browsing without an account | ACC-01 |
+| 2.2 **T** | Login, silent renewal for 30 days, password rules, suspicious logins, limits, reset, logout | ACC-02 |
 | 2.3 **T** | `JobAccess` table: every role and action | SYS-01 |
 | 2.4 | Provider application, admin approval and suspension | PROV-01, ADM-02 |
-| 2.5 | Admin login with second factor, action records | ADM-01, ADM-05 |
+| 2.5 | Admin login with an authenticator app, short sessions, action records | ADM-01, ADM-05 |
 | 2.6 | App: login and session screens, with the four bugs fixed | ACC-02 |
 
 ### Group 3: Services, prices and booking
@@ -146,6 +146,7 @@ Planned in detail after you approve Construction. These points are fixed now.
 
 A release is blocked until serious findings are fixed.
 
+- Every line of [SECURITY.md](SECURITY.md)
 - Permissions: every endpoint, as every role and as a stranger
 - Money: forged messages, double payments, changed amounts, races
 - Accounts: login limits, SMS code guessing, sessions, admin access
