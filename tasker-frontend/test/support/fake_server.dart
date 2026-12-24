@@ -54,6 +54,10 @@ class FakeServer implements HttpClientAdapter {
   int _wrongCodes = 0;
   Map<String, dynamic>? cancelCost;
   Map<String, dynamic>? cancelRefusal;
+
+  /// The shopping list, and an answer to refuse the report "nobody is here".
+  List<Map<String, dynamic>> shopping = [];
+  Map<String, dynamic>? reportRefusal;
   List<Map<String, dynamic>> providers = [
     {'providerId': 'p1', 'name': 'Mary', 'rating': 4.8, 'reviews': 12, 'distanceKm': 2, 'priceKes': 2500}
   ];
@@ -163,6 +167,24 @@ class FakeServer implements HttpClientAdapter {
           return _json(409, {'code': 'LOCATION_MISSING', 'message': 'We could not see where you are. Turn on location and try again.'});
         }
         return _json(200, job!);
+      case ('POST', 'jobs/j1/client-not-available'):
+        if (options.data['location'] == null && options.data['withoutLocation'] != true) {
+          return _json(409, {'code': 'LOCATION_MISSING', 'message': 'We could not see where you are. Turn on location and try again.'});
+        }
+        return _json(200, job!);
+      case ('POST', 'jobs/j1/client-not-available/submit'):
+        return reportRefusal != null ? _json(409, reportRefusal!) : _json(200, job!);
+      case ('GET', 'jobs/j1/shopping-list'):
+        return _json(200, _shoppingList);
+      case ('PUT', 'jobs/j1/shopping-list'):
+        shopping = [for (final (i, line) in (options.data['items'] as List).indexed) {'id': 's$i', ...line as Map<String, dynamic>, 'bought': false}];
+        return _json(200, _shoppingList);
+      case ('PATCH', final path) when path.startsWith('jobs/j1/shopping-list/'):
+        shopping = [for (final line in shopping) path.endsWith('/${line['id']}') ? {...line, 'bought': options.data['bought']} : line];
+        return _json(200, _shoppingList);
+      case ('POST', 'jobs/j1/client-not-available/call-tapped'):
+      case ('POST', 'jobs/j1/client-not-available/answer'):
+      case ('POST', 'jobs/j1/no-show'):
       case ('POST', 'jobs/j1/set-off'):
         return _json(200, job!);
       case ('POST', 'jobs/j1/work-area-photos'):
@@ -198,6 +220,9 @@ class FakeServer implements HttpClientAdapter {
         return _json(200, []);
     }
   }
+
+  Map<String, dynamic> get _shoppingList =>
+      {'warning': 'Pay the shop directly. Cash you give the provider for materials is not protected.', 'items': shopping};
 
   static ResponseBody _json(int status, Object body) => ResponseBody.fromString(jsonEncode(body), status,
       headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});

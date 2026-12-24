@@ -23,6 +23,9 @@ class AtTheDoorScreen extends ConsumerStatefulWidget {
 class _AtTheDoorScreenState extends ConsumerState<AtTheDoorScreen> {
   final _code = TextEditingController();
   bool _busy = false, _noLocation = false, _locked = false;
+
+  /// The question about the location came after "No one is here", not after a code.
+  bool _nobody = false;
   String? _problem;
 
   @override
@@ -36,6 +39,7 @@ class _AtTheDoorScreenState extends ConsumerState<AtTheDoorScreen> {
     if (_code.text.length != 4) return setState(() => _problem = 'Enter the 4 digits.');
     setState(() {
       _busy = true;
+      _nobody = false;
       _problem = null;
     });
     try {
@@ -57,6 +61,37 @@ class _AtTheDoorScreenState extends ConsumerState<AtTheDoorScreen> {
     }
   }
 
+  Future<void> _nobodyHere(Job job, {bool withoutLocation = false}) async {
+    if (_busy) return;
+    if (job.visit?.absence == null) {
+      setState(() {
+        _busy = _nobody = true;
+        _problem = null;
+      });
+      try {
+        final place = await ref.read(placeFinderProvider)();
+        await ref.read(jobRemoteDsProvider).nobodyHere(job.id, place, withoutLocation: withoutLocation);
+        if (mounted) setState(() => _nobody = _noLocation = false);
+      } on ApiError catch (e) {
+        if (mounted) {
+          setState(() {
+            _problem = e.message;
+            _noLocation = e.code == 'LOCATION_MISSING';
+          });
+        }
+        return;
+      } finally {
+        if (mounted) {
+          setState(() => _busy = false);
+          refreshJobs(ref, job.id);
+        }
+      }
+    }
+    if (!mounted) return;
+    final reported = await context.push<bool>('/jobs/${job.id}/no-one-here') ?? false;
+    if (reported && mounted) context.canPop() ? context.pop() : context.go('/jobs/${job.id}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final job = ref.watch(jobProvider(widget.jobId));
@@ -76,12 +111,15 @@ class _AtTheDoorScreenState extends ConsumerState<AtTheDoorScreen> {
       subtitle: contact == null ? job.area : '$name, ${contact.estate}, ${contact.landmark}',
       back: 'Your job',
       bottom: [
-        if (!locked && _noLocation) ...[
-          MainButton('Try again', busy: _busy, onPressed: _start),
-          SideButton('Go on without location', onPressed: _busy ? null : () => _start(withoutLocation: true)),
+        if (_noLocation && (_nobody || !locked)) ...[
+          MainButton('Try again', busy: _busy, onPressed: () => _nobody ? _nobodyHere(job) : _start()),
+          SideButton('Go on without location',
+              onPressed: _busy ? null : () => _nobody ? _nobodyHere(job, withoutLocation: true) : _start(withoutLocation: true)),
         ] else if (!locked)
           MainButton('Start the job', busy: _busy, onPressed: _start),
         if (contact != null) SideButton('Call $name', onPressed: () => call(context, contact.phone)),
+        if (job.steps.contains('CLIENT_NOT_AVAILABLE') && !_noLocation && job.visit?.absence?.submittedAt == null)
+          QuietButton('No one is here', onPressed: _busy ? null : () => _nobodyHere(job)),
         const Small('In danger? Call 999 or 112', center: true),
       ],
       children: [
@@ -89,7 +127,7 @@ class _AtTheDoorScreenState extends ConsumerState<AtTheDoorScreen> {
           const Panel('Our team must make a new code for the client. Then enter that one here.', title: 'Too many wrong codes.')
         else ...[
           Section('Ask $name for the start code'),
-          _CodeBoxes(controller: _code, bad: _problem != null && !_noLocation, onChanged: () => setState(() => _problem = null)),
+          _CodeBoxes(controller: _code, bad: _problem != null && !_noLocation && !_nobody, onChanged: () => setState(() => _problem = null)),
           if (_problem != null) Semantics(liveRegion: true, child: Text(_problem!, style: const TextStyle(color: AppColors.problem))),
           const Panel('The code proves that you came, so that you get paid. We check your location now, not all the time.'),
         ],

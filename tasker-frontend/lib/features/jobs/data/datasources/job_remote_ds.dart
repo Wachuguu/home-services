@@ -46,7 +46,7 @@ class JobRemoteDs {
 
   Future<void> takeRequestBack(String id) => _call('DELETE', '${ApiEndpoints.invitations(id)}/current');
 
-  /// One of accept, decline or withdraw.
+  /// One of accept, decline, withdraw or no-show.
   Future<void> act(String id, String action) => _call('POST', ApiEndpoints.jobAction(id, action));
 
   // ---- the visit
@@ -71,8 +71,28 @@ class JobRemoteDs {
   Future<CancelCost> cancelCost(String id) async => CancelCost.fromJson((await _call('GET', ApiEndpoints.jobAction(id, 'cancel-preview'))).data);
 
   /// [shownRefund] is what the client saw. The server refuses if it changed.
-  Future<void> cancel(String id, {int? shownRefund}) => _call('POST', ApiEndpoints.jobAction(id, 'cancel'), body: {'shownRefund': shownRefund});
+  Future<void> cancel(String id, {int? shownRefund, bool providerAskedMe = false}) =>
+      _call('POST', ApiEndpoints.jobAction(id, 'cancel'), body: {'shownRefund': shownRefund, if (providerAskedMe) 'providerAskedMe': true});
 
+  /// The provider is at the door and nobody opens. The client gets an SMS.
+  Future<void> nobodyHere(String id, Place? place, {required bool withoutLocation}) => _call('POST', ApiEndpoints.jobAction(id, 'client-not-available'),
+      body: {'location': place?.toJson(), 'withoutLocation': withoutLocation});
+
+  Future<void> callTapped(String id) => _call('POST', ApiEndpoints.jobAction(id, 'client-not-available/call-tapped'));
+
+  Future<void> reportNobodyHere(String id) => _call('POST', ApiEndpoints.jobAction(id, 'client-not-available/submit'));
+
+  /// What the client says about that report. Only our team reads it.
+  Future<void> answerReport(String id, String text) => _call('POST', ApiEndpoints.jobAction(id, 'client-not-available/answer'), body: {'text': text});
+
+  // ---- the shopping list
+
+  Future<ShoppingList> shoppingList(String id) async => ShoppingList.fromJson((await _call('GET', ApiEndpoints.shoppingList(id))).data);
+
+  Future<void> writeShoppingList(String id, List<ShoppingLine> lines) => _call('PUT', ApiEndpoints.shoppingList(id),
+      body: {'items': [for (final line in lines) {'name': line.name, 'quantity': line.quantity}]});
+
+  Future<void> tick(String id, String lineId, bool bought) => _call('PATCH', '${ApiEndpoints.shoppingList(id)}/$lineId', body: {'bought': bought});
 
   Future<void> ask(String id, String questionId) =>
       _call('POST', ApiEndpoints.questions(id), body: {'questionId': int.parse(questionId)});

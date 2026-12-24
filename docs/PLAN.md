@@ -82,7 +82,7 @@ Finished 24 December 2026.
 
 ### Group 5: The visit
 
-In progress. The server is finished. In the app, the screens for "Client not available", no-show and the shopping list wait for the owner's approval of the drawings.
+Finished 24 December 2026. The admin's screens for cases and approvals come in Group 7.
 
 | Task | What | Requirements |
 |---|---|---|

@@ -12,11 +12,14 @@ import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/home/presentation/screens/client_home_screen.dart';
 import '../features/home/presentation/screens/provider_home_screen.dart';
+import '../features/jobs/presentation/screens/answer_report_screen.dart';
 import '../features/jobs/presentation/screens/at_the_door_screen.dart';
 import '../features/jobs/presentation/screens/create_job_screen.dart';
 import '../features/jobs/presentation/screens/job_detail_screen.dart';
 import '../features/jobs/presentation/screens/job_list_screen.dart';
+import '../features/jobs/presentation/screens/no_one_here_screen.dart';
 import '../features/jobs/presentation/screens/provider_match_screen.dart';
+import '../features/jobs/presentation/screens/shopping_list_screen.dart';
 import '../features/payment/presentation/screens/payment_screen.dart';
 
 /// Open to everyone. All other pages need a login.
@@ -111,6 +114,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/:jobId/arrive',
         builder: (context, state) => AtTheDoorScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/no-one-here',
+        builder: (context, state) => NoOneHereScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/answer',
+        builder: (context, state) => AnswerReportScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/shopping-list',
+        builder: (context, state) => ShoppingListScreen(jobId: state.pathParameters['jobId']!),
       ),
       GoRoute(
         path: '/jobs',

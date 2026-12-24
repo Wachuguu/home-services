@@ -14,6 +14,9 @@ String kenyaTime(DateTime time) {
   return '${_days[t.weekday - 1]} ${t.day} ${_months[t.month - 1]}, ${two(t.hour)}:${two(t.minute)}';
 }
 
+/// Only the hour, for example "10:00".
+String kenyaHour(DateTime time) => kenyaTime(time).split(', ').last;
+
 /// The moment someone means when they pick this day and hour in Kenya.
 DateTime fromKenya(DateTime day, TimeOfDay time) =>
     DateTime.utc(day.year, day.month, day.day, time.hour, time.minute).subtract(_ahead);

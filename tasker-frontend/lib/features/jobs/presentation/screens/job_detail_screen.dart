@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/brand.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/location/location.dart';
@@ -78,15 +77,20 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
   Widget _page(Job job) {
     final id = job.id;
-    final (title, subtitle) = _now(job);
     final asked = job.steps.contains('ACCEPT');
+    final absence = job.visit?.absence;
+    final reported = absence?.submittedAt != null;
     final open = job.questions.where((q) => q.answer == null).toList();
     final isClient = job.clientName != null;
     final code = job.hasCode ? ref.watch(startCodeProvider(id)).valueOrNull : null;
     final contact = job.savedAt == null && job.mayHaveContact ? ref.watch(contactProvider(id)).valueOrNull : null;
     // The provider has something more important to do than calling.
     final atTheDoor = job.steps.contains('SET_OFF') || job.status == 'ON_THE_WAY' && job.steps.contains('ARRIVE');
+    final toAnswer = isClient && reported && !absence!.answered && job.savedAt == null;
     final refunds = isClient ? ref.watch(refundsProvider(id)).valueOrNull ?? const <Refund>[] : const <Refund>[];
+    final shopping = job.steps.contains('TICK_SHOPPING_LIST') ? ref.watch(shoppingListProvider(id)).valueOrNull?.lines ?? const [] : const <ShoppingLine>[];
+    final (title, subtitle) = _now(job, moneyBack: refunds.isNotEmpty);
+    final other = contact?.name.split(' ').first;
     return ZPage(
       title: title,
       subtitle: subtitle,
@@ -94,11 +98,16 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       onRefresh: () => ref.refresh(jobProvider(id).future),
       bottom: [
         if (job.steps.contains('SET_OFF')) MainButton('I’m on my way', busy: _busy, onPressed: () => _setOff(job)),
-        if (atTheDoor && !job.steps.contains('SET_OFF')) MainButton('I’m at the door', onPressed: () => context.push('/jobs/$id/arrive')),
+        if (toAnswer) MainButton('Say what happened', onPressed: () => context.push('/jobs/$id/answer')),
+        if (atTheDoor && !reported && !job.steps.contains('SET_OFF'))
+          MainButton('I’m at the door', onPressed: () => context.push('/jobs/$id/arrive')),
         if (contact != null)
-          atTheDoor
-              ? SideButton('Call ${contact.name.split(' ').first}', onPressed: () => call(context, contact.phone))
-              : MainButton('Call ${contact.name.split(' ').first}', onPressed: () => call(context, contact.phone)),
+          atTheDoor && !reported || toAnswer
+              ? SideButton('Call $other', onPressed: () => call(context, contact.phone))
+              : MainButton('Call $other', onPressed: () => call(context, contact.phone)),
+        if (atTheDoor && reported) SideButton('I have the start code', onPressed: () => context.push('/jobs/$id/arrive')),
+        if (job.steps.contains('NO_SHOW'))
+          QuietButton('${job.providerFirstName} did not come', danger: true, onPressed: _busy ? null : () => _noShow(job, contact)),
         if (asked) ...[
           const Small('You see the address and phone number after the client pays.'),
           MainButton('Accept${job.youGetKes == null ? '' : ' for ${kes(job.youGetKes!)}'}',
@@ -117,6 +126,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ],
       children: [
         if (job.savedAt case final at?) OldNews(at),
+        if (absence != null) ..._absence(job, absence, isClient: isClient, client: other),
         if (code != null)
           BigNumber(name: 'Your start code', value: code, text: 'Give it only when ${job.providerFirstName} is at your door.', spaced: true),
         if (!isClient && job.status == 'BOOKED' && !job.steps.contains('SET_OFF') && job.visit != null && job.savedAt == null)
@@ -146,6 +156,11 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
             SideButton('Show the place on a map',
                 onPressed: () => openOutside(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${contact.latitude},${contact.longitude}'}))),
         ],
+        if (job.steps.contains('WRITE_SHOPPING_LIST'))
+          LinkCard('Shopping list', 'What ${other ?? 'the client'} must buy for the job', icon: Icons.checklist, onTap: () => context.push('/jobs/$id/shopping-list')),
+        if (shopping.isNotEmpty)
+          LinkCard('What to buy', 'You have ${shopping.where((line) => line.bought).length} of ${shopping.length}',
+              icon: Icons.checklist, onTap: () => context.push('/jobs/$id/shopping-list')),
         InfoCard([
           if (!asked) ('Job', job.title),
           ('When', kenyaTime(job.startsAt)),
@@ -169,6 +184,52 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         ],
       ],
     );
+  }
+
+  /// Nobody opened the door. Who is right, and about the money, only our team decides.
+  List<Widget> _absence(Job job, Absence absence, {required bool isClient, String? client}) {
+    final name = job.providerFirstName;
+    if (isClient) {
+      return [
+        if (absence.submittedAt == null)
+          Panel('Please open the door or call.', title: '$name is at the place and cannot find you.')
+        else if (absence.answered)
+          Panel('Our team reads it and decides by ${kenyaTime(absence.decidedBy!)}. You get an SMS.', title: 'We have your answer.')
+        else
+          Panel('Tell us your side before ${kenyaTime(absence.answerBy!)}. Your money is safe until our team has decided.', title: '$name reported that nobody opened.'),
+      ];
+    }
+    if (absence.submittedAt == null) return const [];
+    final who = client ?? 'The client';
+    return [
+      StepList([
+        ('You reported it', kenyaTime(absence.submittedAt!)),
+        absence.answered ? ('$who answered', null) : ('$who can answer', 'until ${kenyaTime(absence.answerBy!)}'),
+        ('Our team decides', 'by ${kenyaTime(absence.decidedBy!)}'),
+      ], now: absence.answered ? 2 : 1),
+      const Panel('You can leave now. We send you an SMS with the decision.'),
+      Panel('$who opens the door now? You can still enter the start code.'),
+    ];
+  }
+
+  Future<void> _noShow(Job job, Contact? contact) async {
+    final name = job.providerFirstName;
+    final sure = await askBelow<bool>(context, title: '$name did not come?', build: (context, _) => [
+      Text(
+          job.visit?.absence != null
+              ? '$name says that nobody opened the door. Our team looks at both sides and decides about the money.'
+              : 'You get all ${kes(job.priceKes ?? 0)} back to M-Pesa, and you can choose someone else. ${contact == null ? '' : 'Have you tried calling?'}',
+          style: const TextStyle(fontSize: 17)),
+      if (contact != null) MainButton('Call $name', onPressed: () => call(context, contact.phone)),
+      if (contact == null)
+        MainButton('Wait a little longer', onPressed: () => Navigator.pop(context, false))
+      else
+        SideButton('Wait a little longer', onPressed: () => Navigator.pop(context, false)),
+      SideButton('$name did not come', danger: true, onPressed: () => Navigator.pop(context, true)),
+    ]);
+    if (sure != true) return;
+    await _do((jobs) => jobs.act(job.id, 'no-show'));
+    if (mounted) ref.invalidate(refundsProvider(job.id));
   }
 
   Future<void> _setOff(Job job) => _do((jobs) async => jobs.setOff(job.id, await ref.read(placeFinderProvider)()));
@@ -209,19 +270,23 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   /// What is happening now and what comes next.
-  static (String, String?) _now(Job job) => switch (job.status) {
+  static (String, String?) _now(Job job, {bool moneyBack = false}) => switch (job.status) {
         'REQUESTED' when job.steps.contains('ACCEPT') => (job.title, 'Please answer before ${kenyaTime(job.answerBy!)}'),
         'REQUESTED' when job.askedName != null => (
             'Waiting for ${job.askedName}',
-            '${job.askedName} can answer until ${kenyaTime(job.answerBy!)}. You have not paid anything.'
+            '${job.askedName} can answer until ${kenyaTime(job.answerBy!)}. ${moneyBack ? 'What you paid before goes back to you.' : 'You have not paid anything.'}'
           ),
-        'REQUESTED' => ('Choose who comes', 'You have not paid anything.'),
+        'REQUESTED' => ('Choose who comes', moneyBack ? 'What you paid goes back to you. You pay again only after someone says yes.' : 'You have not paid anything.'),
         'ACCEPTED' when job.steps.contains('PAY') => (
             '${job.providerName!.split(' ').first} said yes',
             'Pay before ${kenyaTime(job.payBy!)} to book.'
           ),
         'ACCEPTED' => ('You accepted', 'We tell you as soon as the client has paid. Please do not go before that.'),
         'BOOKED' => (job.clientName != null ? 'You’re booked' : 'Booked and paid', kenyaTime(job.startsAt)),
+        'ON_THE_WAY' when job.visit?.absence?.submittedAt != null => (
+            job.clientName != null ? '${job.providerFirstName} could not find you' : 'We are looking at it',
+            job.clientName != null ? 'Reported ${kenyaTime(job.visit!.absence!.submittedAt!)}' : job.title
+          ),
         'ON_THE_WAY' when job.clientName != null => ('${job.providerFirstName} is on the way', 'Booked for ${kenyaTime(job.startsAt)}'),
         'ON_THE_WAY' => ('You are on the way', 'The client knows. Booked for ${kenyaTime(job.startsAt)}'),
         'IN_PROGRESS' || 'INSPECTING' when job.visit?.arrivedAt != null => (
@@ -266,24 +331,35 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   Future<void> _cancelPaid(Job job) async {
     final jobs = ref.read(jobRemoteDsProvider);
     final name = job.providerFirstName;
+    var asked = false; // the provider asked the client to cancel, so our team looks at the fee
     setState(() => _busy = true);
     try {
       while (true) {
         final cost = await jobs.cancelCost(job.id);
         if (!mounted) return;
         final back = 'You get ${kes(cost.refundKes)} back to M-Pesa.';
-        final sure = await areYouSure(context,
-            title: 'Cancel this job?',
-            text: cost.feeKes == 0
-                ? back
-                : cost.adminDecides
-                    ? '$name has set off. $back Our team decides who gets the other ${kes(cost.feeKes)}.'
-                    : '$name has already set off, so ${kes(cost.feeKes)} goes to $name for the trip. ${cost.refundKes == 0 ? 'You get nothing back.' : back}',
-            yes: cost.feeKes == 0 ? 'Cancel this job' : cost.adminDecides ? 'Cancel and let the team decide' : 'Cancel and pay ${kes(cost.feeKes)}',
-            no: 'Keep my booking');
-        if (!sure) return;
+        final sure = await askBelow<bool>(context, title: 'Cancel this job?', build: (context, setSheet) {
+          final teamDecides = cost.adminDecides || asked;
+          return [
+            Text(
+                cost.feeKes == 0
+                    ? back
+                    : teamDecides
+                        ? '$name has set off. $back Our team decides who gets the other ${kes(cost.feeKes)}.'
+                        : '$name has already set off, so ${kes(cost.feeKes)} goes to $name for the trip. ${cost.refundKes == 0 ? 'You get nothing back.' : back}',
+                style: const TextStyle(fontSize: 17)),
+            if (cost.feeKes > 0 && !cost.adminDecides)
+              Material(
+                  type: MaterialType.transparency,
+                  child: Tick('$name asked me to cancel', value: asked, onChanged: (on) => setSheet(() => asked = on))),
+            MainButton('Keep my booking', onPressed: () => Navigator.pop(context, false)),
+            SideButton(cost.feeKes == 0 ? 'Cancel this job' : teamDecides ? 'Cancel and let the team decide' : 'Cancel and pay ${kes(cost.feeKes)}',
+                danger: true, onPressed: () => Navigator.pop(context, true)),
+          ];
+        });
+        if (sure != true) return;
         try {
-          await jobs.cancel(job.id, shownRefund: cost.refundKes);
+          await jobs.cancel(job.id, shownRefund: cost.refundKes, providerAskedMe: asked);
           return;
         } on ApiError catch (e) {
           if (e.code != 'REFUND_CHANGED') rethrow; // ask again, with the new amounts
@@ -327,28 +403,7 @@ class _Progress extends StatelessWidget {
       'The work',
       'You confirm it’s done'
     ];
-    return Column(spacing: 12, children: [
-      for (final (i, step) in steps.indexed)
-        MergeSemantics(
-          child: Row(spacing: 12, children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i < now ? AppColors.success : i == now ? AppColors.green : AppColors.card,
-                border: Border.all(width: 2.5, color: i < now ? AppColors.success : i == now ? AppColors.teal : const Color(0xFFA9B1AD)),
-              ),
-              child: i < now ? const Icon(Icons.check, size: 16, color: Colors.white, semanticLabel: 'Done') : null,
-            ),
-            Expanded(
-              child: Text(step,
-                  style: TextStyle(fontWeight: i == now ? FontWeight.w800 : FontWeight.w400, color: i <= now ? AppColors.ink : AppColors.inkSoft)),
-            ),
-            if (times[i] case final time?) Small(kenyaTime(time)),
-          ]),
-        ),
-    ]);
+    return StepList([for (final (i, step) in steps.indexed) (step, times[i] == null ? null : kenyaTime(times[i]!))], now: now);
   }
 }
 

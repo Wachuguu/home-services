@@ -101,13 +101,55 @@ class Visit {
   /// The phone gave no location at the door, so a photo of the work area helps the provider later.
   final bool needsPhoto;
 
+  /// The provider is or was at the door and nobody opened.
+  final Absence? absence;
+
   Visit.fromJson(Map<String, dynamic> json)
       : setOffFrom = DateTime.parse(json['setOffFrom']),
         setOffAt = Job._time(json['setOffAt']),
         arrivedAt = Job._time(json['arrivedAt']),
         codeLocked = json['codeLocked'] ?? false,
-        needsPhoto = json['needsPhoto'] ?? false;
+        needsPhoto = json['needsPhoto'] ?? false,
+        absence = json['absence'] == null ? null : Absence.fromJson(json['absence']);
 }
+
+/// "No one is here": the provider calls and waits, reports it, the client can answer, and our team decides.
+class Absence {
+  final DateTime openedAt;
+  final bool callTapped;
+
+  /// The wait is over.
+  final DateTime submitFrom;
+  final DateTime? submittedAt;
+
+  /// Until when the client can answer. Empty before the report was sent.
+  final DateTime? answerBy;
+  final bool answered;
+
+  /// Our team decides within a day after the time to answer.
+  DateTime? get decidedBy => answerBy?.add(const Duration(days: 1));
+
+  Absence.fromJson(Map<String, dynamic> json)
+      : openedAt = DateTime.parse(json['openedAt']),
+        callTapped = json['callTapped'] ?? false,
+        submitFrom = DateTime.parse(json['submitFrom']),
+        submittedAt = Job._time(json['submittedAt']),
+        answerBy = Job._time(json['answerBy']),
+        answered = json['answered'] ?? false;
+}
+
+/// What the client buys before the visit. There are no prices in it.
+class ShoppingList {
+  final String warning;
+  final List<ShoppingLine> lines;
+
+  ShoppingList.fromJson(Map<String, dynamic> json)
+      : warning = json['warning'],
+        lines = [for (final line in json['items']) (id: line['id'] as String, name: line['name'] as String, quantity: line['quantity'] as String, bought: line['bought'] as bool)];
+}
+
+/// [id] is empty for a line that was not sent yet.
+typedef ShoppingLine = ({String id, String name, String quantity, bool bought});
 
 /// What cancelling costs right now.
 class CancelCost {

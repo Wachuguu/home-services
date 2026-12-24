@@ -59,6 +59,11 @@ final startCodeProvider = FutureProvider.autoDispose.family<String?, String>((re
   }
 });
 
+final shoppingListProvider = FutureProvider.autoDispose.family<ShoppingList, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.read(jobRemoteDsProvider).shoppingList(id);
+});
+
 /// Kept while the page is open, because the server records each look.
 final contactProvider = FutureProvider.autoDispose.family<Contact, String>((ref, id) {
   ref.watch(userIdProvider);

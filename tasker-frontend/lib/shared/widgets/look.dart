@@ -485,7 +485,6 @@ class TryAgain extends StatelessWidget {
       );
 }
 
-/// Shows a message at the bottom of the screen.
 /// Checks every field, and moves to the first one that needs attention.
 bool formIsReady(GlobalKey<FormState> form) {
   final wrong = form.currentState!.validateGranularly();
@@ -494,26 +493,68 @@ bool formIsReady(GlobalKey<FormState> form) {
   return false;
 }
 
+/// Shows a message at the bottom of the screen.
 void showMessage(BuildContext context, Object message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$message')));
 
-/// Asks before something that cannot be undone. The safe choice is the solid button.
-Future<bool> areYouSure(BuildContext context, {required String title, required String text, required String yes, required String no}) async =>
-    await showModalBottomSheet<bool>(
+/// A question from the bottom of the screen. [build] gives what stands below the title.
+Future<T?> askBelow<T>(BuildContext context, {required String title, required List<Widget> Function(BuildContext context, StateSetter setState) build}) =>
+    showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(),
       backgroundColor: AppColors.card,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
-            Text(title, style: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800)),
-            Text(text, style: const TextStyle(fontSize: 17)),
-            MainButton(no, onPressed: () => Navigator.pop(context, false)),
-            SideButton(yes, danger: true, onPressed: () => Navigator.pop(context, true)),
-          ]),
+          child: StatefulBuilder(
+            builder: (context, setState) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+              Text(title, style: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800)),
+              ...build(context, setState),
+            ]),
+          ),
         ),
       ),
-    ) ??
+    );
+
+/// Asks before something that cannot be undone. The safe choice is the solid button.
+Future<bool> areYouSure(BuildContext context, {required String title, required String text, required String yes, required String no}) async =>
+    await askBelow<bool>(context, title: title, build: (context, _) => [
+      Text(text, style: const TextStyle(fontSize: 17)),
+      MainButton(no, onPressed: () => Navigator.pop(context, false)),
+      SideButton(yes, danger: true, onPressed: () => Navigator.pop(context, true)),
+    ]) ??
     false;
+
+/// Steps in order: those before [now] are done, [now] is happening, the rest comes later.
+class StepList extends StatelessWidget {
+  const StepList(this.steps, {super.key, required this.now});
+  final List<(String text, String? time)> steps;
+  final int now;
+
+  @override
+  Widget build(BuildContext context) => Column(spacing: 12, children: [
+        for (final (i, (text, time)) in steps.indexed)
+          MergeSemantics(
+            child: Row(spacing: 12, children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i < now ? AppColors.success : i == now ? AppColors.green : AppColors.card,
+                  border: Border.all(width: 2.5, color: i < now ? AppColors.success : i == now ? AppColors.teal : const Color(0xFFA9B1AD)),
+                ),
+                child: i < now ? const Icon(Icons.check, size: 16, color: Colors.white, semanticLabel: 'Done') : null,
+              ),
+              Expanded(
+                child: Text(text,
+                    style: TextStyle(fontWeight: i == now ? FontWeight.w800 : FontWeight.w400, color: i <= now ? AppColors.ink : AppColors.inkSoft)),
+              ),
+              // A long one may use two lines, so that it also fits with large letters.
+              if (time != null)
+                if (time.length < 6) Small(time) else Expanded(child: Align(alignment: Alignment.centerRight, child: Small(time))),
+            ]),
+          ),
+      ]);
+}
