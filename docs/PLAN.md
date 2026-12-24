@@ -55,6 +55,8 @@ Commit the documents, start the backend, database and app, and fix only what sto
 
 ### Group 3: Services, prices and booking
 
+Progress: 3.1 to 3.4 are built and tested. 3.5 is built except for photos on a request. 3.6 (designs) waits for the owner. For 3.7 the app already works with the new steps, in the old look.
+
 | Task | What | Requirements |
 |---|---|---|
 | 3.1 | Services, sizes, questions, areas and settings with safe limits | PRICE-01, ADM-03 |

@@ -1,5 +1,7 @@
 # Tasker Mobile UI/UX Audit Report
 
+> **Old document, kept for history.** It describes the first version of the app, before the redesign of 24 December 2026. The current work is in [PLAN.md](PLAN.md).
+
 > **Auditor:** Senior Mobile UI/UX Engineer  
 > **Target Audience & Hardware:** Consumers and home service providers in Kenya using mid-range Android smartphones (e.g., Tecno, Infinix, Samsung Galaxy A-series, typical screen resolution 360x640 dp, Android 10–14, cellular 3G/4G connections).  
 > **App:** Tasker (Home Services Marketplace)  

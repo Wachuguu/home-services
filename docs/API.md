@@ -38,6 +38,8 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J5, J7 and J32 except `book-again` and `events`. Until Group 4 a payment is asked for with `POST payments/initiate` `{jobId, phoneNumber}` and read with `GET payments/{jobId}`.
+
 ### Public
 
 | Endpoint | Notes |
@@ -48,7 +50,8 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 | `POST auth/refresh`, `auth/logout` | Android sends `refreshToken`. The website sends `X-Client: web` and a cookie |
 | `POST auth/password-reset` `{phoneNumber}`, `auth/password-reset/confirm` `{phoneNumber, code, newPassword, deviceId}` | The first always answers 202 with the same text |
 | `GET services` | Visible services, sizes, questions, and the lowest and highest current price in the area. No provider details |
-| `GET health` | |
+| `GET areas` | Names of the areas we serve, for a phone that gives no location |
+| `GET health` | Outside `/api/v1`, at `/actuator/health` |
 | `POST hooks/mpesa/{kind}/{token}` | M-Pesa. Secret token needed |
 | `POST links/{linkId}/opened` | Random ID, sent by the page once it is open. Evidence only, shows no job data |
 | `POST hooks/sms/{token}` | SMS delivery reports, if available. Evidence only |
