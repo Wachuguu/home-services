@@ -169,10 +169,7 @@ public class Changes {
 
     private Draft extraLabour(Opened opened, Integer labour, String why, byte[] photo, Duration time) {
         UUID jobId = opened.job().getId();
-        int first = db.sql("SELECT labour_kes FROM changes WHERE job_id = ? AND kind = 'LABOUR' AND status = 'PAID'").param(jobId).query(Integer.class).single();
-        int before = db.sql("SELECT coalesce(sum(labour_kes), 0)::int FROM changes WHERE job_id = ? AND kind = 'EXTRA_LABOUR' AND status = 'PAID'").param(jobId)
-                .query(Integer.class).single();
-        int most = first * settings.get("extra_labour_percent") / 100 - before;
+        int most = works.mostExtraLabour(jobId);
         if (labour == null || labour < 1 || labour > most) {
             throw ApiException.invalid("labour", most < 1 ? "No more extra labour is possible on this job." : "Extra labour can be KES " + thousands(most) + " at most.");
         }

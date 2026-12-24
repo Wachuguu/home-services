@@ -17,6 +17,15 @@ String kenyaTime(DateTime time) {
 /// Only the hour, for example "10:00".
 String kenyaHour(DateTime time) => kenyaTime(time).split(', ').last;
 
+/// For example "45 minutes" or "2 h 15 min".
+String howLong(int minutes) => switch (minutes) {
+      1 => '1 minute',
+      60 => '1 hour',
+      < 60 => '$minutes minutes',
+      _ when minutes % 60 == 0 => '${minutes ~/ 60} hours',
+      _ => '${minutes ~/ 60} h ${minutes % 60} min',
+    };
+
 /// The moment someone means when they pick this day and hour in Kenya.
 DateTime fromKenya(DateTime day, TimeOfDay time) =>
     DateTime.utc(day.year, day.month, day.day, time.hour, time.minute).subtract(_ahead);

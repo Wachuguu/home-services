@@ -46,7 +46,7 @@ class JobRemoteDs {
 
   Future<void> takeRequestBack(String id) => _call('DELETE', '${ApiEndpoints.invitations(id)}/current');
 
-  /// One of accept, decline, withdraw or no-show.
+  /// A step that needs nothing else, such as accept, no-show or more-work.
   Future<void> act(String id, String action) => _call('POST', ApiEndpoints.jobAction(id, action));
 
   // ---- the visit
@@ -84,6 +84,36 @@ class JobRemoteDs {
 
   /// What the client says about that report. Only our team reads it.
   Future<void> answerReport(String id, String text) => _call('POST', ApiEndpoints.jobAction(id, 'client-not-available/answer'), body: {'text': text});
+
+  // ---- the work
+
+  /// The price for the labour, after looking at the job.
+  Future<void> sendPrice(String id, int labour, String note) => _call('POST', ApiEndpoints.jobAction(id, 'quote'), body: {'labour': labour, if (note.isNotEmpty) 'note': note});
+
+  Future<void> leaveWithoutPrice(String id, String text) => _call('POST', ApiEndpoints.jobAction(id, 'leave-without-quote'), body: {'text': text});
+
+  /// Another size, more hours or more labour. The server works out the amount.
+  Future<void> sendChange(String id, String type, {int? sizeId, int? hours, int? labour, String? reason, Uint8List? photo}) =>
+      sendPhoto(_dio, ApiEndpoints.jobAction(id, 'changes'), photo,
+          fields: {'type': type, if (sizeId != null) 'sizeId': '$sizeId', if (hours != null) 'hours': '$hours', if (labour != null) 'labour': '$labour', if (reason != null) 'reason': reason});
+
+  Future<void> approve(String id, String changeId) => _call('POST', ApiEndpoints.jobAction(id, 'changes/$changeId/approve'));
+
+  Future<void> takeBack(String id, String changeId) => _call('POST', ApiEndpoints.jobAction(id, 'changes/$changeId/withdraw'));
+
+  /// [reason] and [visitConfirmed] are only for the price of the labour.
+  Future<void> refuse(String id, String changeId, {String? reason, bool visitConfirmed = false}) =>
+      _call('POST', ApiEndpoints.jobAction(id, 'changes/$changeId/decline'), body: {if (reason != null) ...{'reason': reason, 'visitConfirmed': visitConfirmed}});
+
+  Future<void> suggestReturn(String id, DateTime time) => _call('POST', ApiEndpoints.jobAction(id, 'return-visit'), body: {'time': time.toUtc().toIso8601String()});
+
+  /// [shown] is the time on the screen. The server refuses if it changed.
+  Future<void> agreeToReturn(String id, DateTime shown) =>
+      _call('POST', ApiEndpoints.jobAction(id, 'return-visit/accept'), body: {'time': shown.toUtc().toIso8601String()});
+
+  Future<void> finish(String id, Uint8List photo) => sendPhoto(_dio, ApiEndpoints.jobAction(id, 'finish'), photo);
+
+  Future<void> reportRequest(String id, String text) => _call('POST', ApiEndpoints.jobAction(id, 'report-request'), body: {'text': text});
 
   // ---- the shopping list
 

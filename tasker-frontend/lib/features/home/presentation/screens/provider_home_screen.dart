@@ -99,7 +99,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final requests = ref.watch(requestsProvider);
     final coming = [
       for (final job in ref.watch(myJobsProvider).valueOrNull ?? const <Job>[])
-        if (const {'ACCEPTED', 'BOOKED', 'ON_THE_WAY', 'IN_PROGRESS'}.contains(job.status)) job
+        if (const {'ACCEPTED', 'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE'}.contains(job.status)) job
     ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final unpriced = (ref.watch(pricesProvider).valueOrNull ?? const <PriceLine>[]).where((line) => line.priceKes == null).firstOrNull;
     return ZPage(

@@ -16,6 +16,8 @@ class QuoteTest extends WorkTestBase {
     void theFeeIsPartOfTheLabourPrice() throws Exception {
         started(500, "QUOTE");
         assertThat(status()).isEqualTo("INSPECTING");
+        assertThat(view(mary, "work.limits.mostLabourKes")).isEqualTo("20000");
+        assertThat(view(mary, "work.limits.answerMinutes")).isEqualTo("60");
         quote(3000);
         assertThat(view(amina, "work.change.labourKes")).isEqualTo("3000");
         assertThat(view(amina, "work.change.dueKes")).isEqualTo("2500");

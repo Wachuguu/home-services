@@ -44,16 +44,68 @@ Future<Uint8List?> askForPhoto(BuildContext context, WidgetRef ref) async {
 }
 
 /// Sends one photo. The wait is longer than usual, because a photo takes time on a slow connection.
-Future<void> sendPhoto(Dio dio, String path, Uint8List photo, {Map<String, dynamic>? query}) async {
+///
+/// With [fields] it is a whole form, and the photo may be missing.
+Future<void> sendPhoto(Dio dio, String path, Uint8List? photo, {Map<String, dynamic>? query, Map<String, String> fields = const {}}) async {
   try {
     await dio.post(path,
         queryParameters: query,
-        data: FormData.fromMap({'file': MultipartFile.fromBytes(photo, filename: 'photo.jpg')}),
+        data: FormData.fromMap({...fields, if (photo != null) 'file': MultipartFile.fromBytes(photo, filename: 'photo.jpg')}),
         options: Options(sendTimeout: const Duration(seconds: 90), receiveTimeout: const Duration(seconds: 60)));
   } on DioException catch (e) {
     if (e.response?.statusCode == 413) throw const ApiError('This photo is too large. Try another one.');
     throw ApiError.from(e);
   }
+}
+
+/// Asks for one photo as proof. It is sent later, together with the rest.
+class PhotoCard extends ConsumerWidget {
+  const PhotoCard(this.title, {super.key, required this.photo, required this.onPhoto});
+  final String title;
+  final Uint8List? photo;
+  final ValueChanged<Uint8List>? onPhoto;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ZCard(
+        done: photo != null,
+        onTap: onPhoto == null
+            ? null
+            : () async {
+                final photo = await askForPhoto(context, ref);
+                if (photo != null) onPhoto!(photo);
+              },
+        child: Row(spacing: 13, children: [
+          Icon(photo == null ? Icons.photo_camera_outlined : Icons.check, color: AppColors.teal),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Small(photo == null ? 'No people, papers or phone numbers' : 'Ready to send'),
+            ]),
+          ),
+          Text(photo == null ? 'Add' : 'Change',
+              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.teal, decoration: TextDecoration.underline)),
+        ]),
+      );
+}
+
+/// A photo that the other side sent, small, with a word about it.
+class PhotoSeen extends StatelessWidget {
+  const PhotoSeen(this.path, {super.key, required this.title, required this.text});
+  final String path, title, text;
+
+  @override
+  Widget build(BuildContext context) => ZCard(
+        done: true,
+        child: Row(spacing: 13, children: [
+          PrivatePhoto(path, size: 64, label: title),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Small(text),
+            ]),
+          ),
+        ]),
+      );
 }
 
 /// A photo only some people may open. It is kept in memory while it is on the screen, and nowhere else.

@@ -273,14 +273,16 @@ class _ZFieldState extends State<ZField> {
 
 /// A white card. [strong] marks the one that matters most on the screen.
 class ZCard extends StatelessWidget {
-  const ZCard({super.key, required this.child, this.strong = false, this.selected = false, this.onTap});
+  const ZCard({super.key, required this.child, this.strong = false, this.selected = false, this.done = false, this.onTap});
   final Widget child;
-  final bool strong, selected;
+
+  /// [done] is something that is there already.
+  final bool strong, selected, done;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: selected ? AppColors.selected : AppColors.card,
+        color: selected || done ? AppColors.selected : AppColors.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: selected
@@ -453,6 +455,35 @@ class Choices<T> extends StatelessWidget {
       ]);
 }
 
+/// One of several whole lines. Only one is chosen.
+class Pick extends StatelessWidget {
+  const Pick(this.title, {super.key, this.text, this.value, required this.chosen, required this.onTap});
+  final String title;
+  final String? text, value;
+  final bool chosen;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: chosen,
+        child: ZCard(
+          selected: chosen,
+          onTap: onTap,
+          child: Row(spacing: 12, children: [
+            Icon(chosen ? Icons.radio_button_checked : Icons.radio_button_off, color: chosen ? AppColors.teal : AppColors.inkSoft),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (text != null) Small(text!),
+              ]),
+            ),
+            if (value != null) Text(value!, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+}
+
 /// A tick box with a whole sentence to tap on.
 class Tick extends StatelessWidget {
   const Tick(this.text, {super.key, required this.value, required this.onChanged});
@@ -516,6 +547,23 @@ Future<T?> askBelow<T>(BuildContext context, {required String title, required Li
         ),
       ),
     );
+
+/// A few words from the bottom of the screen. Empty when the person went back.
+Future<String?> askForWords(BuildContext context, {required String title, String? text, required String label, required String send}) async {
+  final words = TextEditingController();
+  final answer = await askBelow<String>(context, title: title, build: (context, setState) => [
+    if (text != null) Text(text, style: const TextStyle(fontSize: 17)),
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ZField(label, controller: words, lines: 3, maxLength: 500, onChanged: (_) => setState(() {})),
+    ),
+    MainButton(send, onPressed: words.text.trim().isEmpty ? null : () => Navigator.pop(context, words.text.trim())),
+    SideButton('Go back', onPressed: () => Navigator.pop(context)),
+  ]);
+  // The sheet still shows the field while it slides away.
+  Future<void>.delayed(const Duration(seconds: 1), words.dispose);
+  return answer;
+}
 
 /// Asks before something that cannot be undone. The safe choice is the solid button.
 Future<bool> areYouSure(BuildContext context, {required String title, required String text, required String yes, required String no}) async =>

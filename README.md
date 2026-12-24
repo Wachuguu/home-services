@@ -102,6 +102,10 @@ Log in with the phone number. All passwords are `password123`. SMS codes appear 
 5. The client now sees a **start code**. From 90 minutes before the booked time, Dan sees **I'm on my way**, then **I'm at the door**, and types the client's code to start the job.
 6. To try cancelling, book again, let Dan set off, and tap **Cancel this job** as the client. The page shows exactly what comes back before anything happens.
 7. As Dan, open **Shopping list** on the job page and send a few lines. Alice then sees **What to buy**. From the booked time, the door page also has **No one is here**. 30 minutes after the booked time, Alice sees **Dan did not come**.
+8. After the start code, Dan has 15 minutes for **Size is different**: choose 2 bedrooms and add a photo. Alice can pay the difference, keep 1 bedroom, or cancel. To finish, Dan adds a photo and taps **I'm finished**.
+9. For work by the hour, log in as the provider `0755555555` and book **Cleaning help**. Both sides see how much paid time is left. The provider can **Ask for more time**, and after an early finish the client can **Ask for more work**.
+
+Jobs with a price after a visit, such as Plumbing, work too, but clients cannot book them while those services are hidden.
 
 If your computer is outside Ongata Rongai and shares its location, the server says that we do not work there yet. Tap **The job is somewhere else** and choose the area.
 

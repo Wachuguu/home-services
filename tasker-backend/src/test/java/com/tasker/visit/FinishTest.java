@@ -44,6 +44,7 @@ class FinishTest extends WorkTestBase {
         finishedAfter(180);
         assertThat(view(amina, "work.finish.minutesLeft")).isEqualTo("60");
         assertThat(view(amina, "work.finish.early")).isEqualTo("true");
+        assertThat(people.get("jobs/" + job + "/photos/" + view(amina, "work.finish.photoId"), amina).getStatus()).isEqualTo(200);
         assertThat(steps(amina)).contains("MORE_WORK");
         assertThat(smsTo(AMINA)).contains("1 hour early");
     }

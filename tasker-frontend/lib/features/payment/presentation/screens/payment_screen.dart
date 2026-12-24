@@ -158,19 +158,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           child: Text([
             payment.reason ?? 'M-Pesa could not finish the payment.',
             'Try again, or use another number instead of ${localPhone(payment.phone)}.',
-            if (job.payBy != null) '${_name(job)}’s time is saved until ${kenyaTime(job.payBy!)}.',
+            if (job.work?.change case final change?) 'You can pay until ${kenyaTime(change.answerBy)}.'
+            else if (job.payBy != null) '${_name(job)}’s time is saved until ${kenyaTime(job.payBy!)}.',
           ].join(' ')),
         ),
         if (money.testMode) const _TestMode(),
       ]);
 
-  Widget _paid(Job job, Payment payment, PaymentOverview money) => ZPage(light: true, title: 'You’re booked', bottom: [
+  Widget _paid(Job job, Payment payment, PaymentOverview money) => ZPage(light: true, title: job.work == null ? 'You’re booked' : 'Paid', bottom: [
         MainButton('See my job', onPressed: _lookAtJob),
       ], children: [
         const _Picture(Icons.check, AppColors.success, Colors.white),
         Semantics(
             liveRegion: true,
-            child: Text('${_name(job)} is coming on ${kenyaTime(job.startsAt)}. We’re holding your ${kes(payment.amountKes)} until the job is done.')),
+            child: Text('${job.work == null ? '${_name(job)} is coming on ${kenyaTime(job.startsAt)}' : '${_name(job)} knows it and can go on'}. We’re holding your ${kes(payment.amountKes)} until the job is done.')),
         InfoCard([('M-Pesa receipt', payment.receipt ?? 'On its way from M-Pesa')]),
         if (money.testMode) const _TestMode(),
       ]);
@@ -178,12 +179,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Widget _askForMoney(Job job, PaymentOverview money) {
     final amount = money.dueKes!;
     final name = _name(job);
+    final change = job.work?.change;
     return Form(
       key: _form,
       child: ZPage(
         light: true,
-        title: '$name said yes',
-        subtitle: 'Pay now to confirm ${kenyaTime(job.startsAt)}.',
+        title: change == null ? '$name said yes' : 'Pay for what you agreed',
+        subtitle: change == null ? 'Pay now to confirm ${kenyaTime(job.startsAt)}.' : 'Pay before ${kenyaHour(change.answerBy)}. Nothing changes before that.',
         back: 'Back',
         bottom: [
           MainButton('Pay ${kes(amount)}', busy: _busy, onPressed: () {
@@ -203,7 +205,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
           ZCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-              _line(job.title, kes(amount)),
+              _line(switch (change?.kind) { null => job.title, 'LABOUR' => 'Labour, without the call-out fee', _ => change!.what }, kes(amount)),
               _line('Extra fees', 'None'),
               const Divider(),
               Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [

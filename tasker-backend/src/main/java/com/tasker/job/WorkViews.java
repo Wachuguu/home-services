@@ -24,7 +24,16 @@ public class WorkViews {
      * @param labourKes quote jobs: the whole paid labour price, with extras. The call-out fee is part of it
      * @param visitOnly only the call-out fee is left
      */
-    public record Work(Instant startedAt, Instant paidUntil, Integer labourKes, Change change, ReturnVisit returnVisit, Finish finish, boolean visitOnly) {}
+    public record Work(Instant startedAt, Instant paidUntil, Integer labourKes, Change change, ReturnVisit returnVisit, Finish finish, boolean visitOnly, Limits limits) {}
+
+    /**
+     * What the provider can fill in now, so that the app can say it before sending. The server checks it again.
+     * @param sizeUntil     the last moment to say that a home is bigger
+     * @param mostLabourKes for the quote, or later for extra labour
+     * @param returnUntil   the last moment of a return visit
+     * @param answerMinutes how long the client has to answer
+     */
+    public record Limits(int commissionPercent, Instant sizeUntil, Integer mostLabourKes, Integer mostHours, Instant returnUntil, int answerMinutes) {}
 
     /**
      * What waits for an answer or a payment.
@@ -42,7 +51,7 @@ public class WorkViews {
      * @param minutesLeft hourly jobs: paid time that was not used
      * @param early       enough time left to ask the client what they want
      */
-    public record Finish(Instant finishedAt, int minutesLeft, boolean early, Instant moreWorkUntil) {}
+    public record Finish(Instant finishedAt, int minutesLeft, boolean early, Instant moreWorkUntil, UUID photoId) {}
 
     private final Settings settings;
     private final JdbcClient db;
@@ -60,7 +69,33 @@ public class WorkViews {
             return null;
         }
         Instant paidUntil = paidUntil(job, started);
-        return new Work(started, paidUntil, job.getLabourKes(), change(job, role), returnVisit(job, role), finish(job, paidUntil), job.isVisitOnly());
+        return new Work(started, paidUntil, job.getLabourKes(), change(job, role), returnVisit(job, role), finish(job, paidUntil), job.isVisitOnly(),
+                role == Role.PROVIDER && (job.getStatus() == JobStatus.INSPECTING || job.getStatus() == JobStatus.IN_PROGRESS) ? limits(job, started) : null);
+    }
+
+    private Limits limits(Job job, Instant started) {
+        boolean quote = job.getStatus() == JobStatus.INSPECTING;
+        boolean labour = job.getPricingType() == PricingType.QUOTE;
+        return new Limits(job.getCommissionPercent(),
+                job.getPricingType() == PricingType.FIXED ? started.plus(Duration.ofMinutes(settings.get("size_change_minutes"))) : null,
+                quote ? (Integer) settings.get("highest_labour_kes") : labour ? (Integer) mostExtraLabour(job.getId()) : null,
+                job.getPricingType() == PricingType.HOURLY ? settings.get("longest_booking_hours") - job.getHours() : null,
+                labour && !quote ? returnUntil(job.getId()) : null,
+                settings.get(quote ? "quote_answer_minutes" : "change_pay_minutes"));
+    }
+
+    /** All extra labour together stays within a part of the first quote. */
+    public int mostExtraLabour(UUID jobId) {
+        int first = db.sql("SELECT labour_kes FROM changes WHERE job_id = ? AND kind = 'LABOUR' AND status = 'PAID'").param(jobId).query(Integer.class).single();
+        int before = db.sql("SELECT coalesce(sum(labour_kes), 0)::int FROM changes WHERE job_id = ? AND kind = 'EXTRA_LABOUR' AND status = 'PAID'").param(jobId)
+                .query(Integer.class).single();
+        return Math.max(0, first * settings.get("extra_labour_percent") / 100 - before);
+    }
+
+    /** Three days after the labour was paid. */
+    public Instant returnUntil(UUID jobId) {
+        return db.sql("SELECT paid_at FROM changes WHERE job_id = ? AND kind = 'LABOUR' AND status = 'PAID'").param(jobId)
+                .query(Timestamp.class).single().toInstant().plus(Duration.ofDays(3));
     }
 
     /** The first time a code was entered. Hours count from there. */
@@ -99,7 +134,8 @@ public class WorkViews {
         int left = paidUntil == null ? 0 : (int) Math.max(0, Duration.between(job.getFinishedAt(), paidUntil).toMinutes());
         Instant until = job.getFinishedAt().plus(Duration.ofMinutes(settings.get("more_work_minutes")));
         return new Finish(job.getFinishedAt(), left, left > settings.get("early_finish_minutes"),
-                paidUntil == null ? null : until.isBefore(paidUntil) ? until : paidUntil);
+                paidUntil == null ? null : until.isBefore(paidUntil) ? until : paidUntil,
+                db.sql("SELECT id FROM job_photos WHERE job_id = ? AND kind = 'FINISH' ORDER BY added_at DESC LIMIT 1").param(job.getId()).query(UUID.class).optional().orElse(null));
     }
 
     /** Takes away the steps that the status alone would allow. The server checks each one again when it is taken. */

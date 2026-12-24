@@ -58,6 +58,10 @@ class FakeServer implements HttpClientAdapter {
   /// The shopping list, and an answer to refuse the report "nobody is here".
   List<Map<String, dynamic>> shopping = [];
   Map<String, dynamic>? reportRefusal;
+  /// The job after a step such as "quote", and an answer to refuse the next step.
+  Map<String, Map<String, dynamic>> after = {};
+  Map<String, dynamic>? stepRefusal;
+  List<Map<String, dynamic>>? prices;
   List<Map<String, dynamic>> providers = [
     {'providerId': 'p1', 'name': 'Mary', 'rating': 4.8, 'reviews': 12, 'distanceKm': 2, 'priceKes': 2500}
   ];
@@ -139,8 +143,9 @@ class FakeServer implements HttpClientAdapter {
       case ('POST', 'jobs/j1/invitations'):
         return choiceRefusal != null ? _json(409, choiceRefusal!) : _json(200, job ?? testJob);
       case ('GET', 'jobs/j1/payments'):
-        final due = job?['status'] == 'ACCEPTED';
-        return _json(200, {'chargeId': due ? 'c1' : null, 'dueKes': due ? 2500 : null, 'testMode': true, 'payments': payments});
+        final change = job?['work']?['change'];
+        final due = job?['status'] == 'ACCEPTED' ? 2500 : change?['status'] == 'APPROVED' ? change['dueKes'] : null;
+        return _json(200, {'chargeId': due == null ? null : 'c1', 'dueKes': due, 'testMode': true, 'payments': payments});
       case ('POST', 'jobs/j1/payments'):
         if (losePaymentAnswers) throw DioException.connectionError(requestOptions: options, reason: 'no signal');
         if (paymentRefusal != null) return _json(503, paymentRefusal!);
@@ -192,7 +197,7 @@ class FakeServer implements HttpClientAdapter {
       case ('GET', 'jobs/j1/contact'):
         return contact == null ? _json(409, {'code': 'CONTACT_CLOSED', 'message': 'Closed.'}) : _json(200, contact!);
       case ('GET', 'me/prices'):
-        return _json(200, [
+        return _json(200, prices ?? [
           {'serviceId': 1, 'service': 'House cleaning', 'pricingType': 'FIXED', 'sizeId': 7, 'size': '1 bedroom', 'minKes': 1500, 'maxKes': 4200, 'priceKes': null},
           {'serviceId': 2, 'service': 'Cleaning help', 'pricingType': 'HOURLY', 'sizeId': null, 'size': null, 'minKes': 250, 'maxKes': 600, 'priceKes': 350},
         ]);
@@ -216,6 +221,10 @@ class FakeServer implements HttpClientAdapter {
         return _json(200, [{'key': 'late_cancel_kes', 'description': 'Late cancellation fee, KES', 'value': 300, 'startingValue': 300, 'lowest': 150, 'highest': 600}]);
       case ('GET', final path) when path.contains('/files/') || path.contains('/photos/'):
         return ResponseBody.fromBytes(onePixel, 200, headers: {Headers.contentTypeHeader: ['image/png']});
+      case ('POST', final path) when path.startsWith('jobs/j1/'):
+        if (stepRefusal != null) return _json(409, stepRefusal!);
+        job = after[path.substring('jobs/j1/'.length)] ?? job;
+        return _json(200, job!);
       default:
         return _json(200, []);
     }

@@ -10,6 +10,7 @@ import com.tasker.job.JobRules.Role;
 import com.tasker.job.JobStep;
 import com.tasker.job.JobViews;
 import com.tasker.job.JobViews.View;
+import com.tasker.job.WorkViews;
 import com.tasker.model.Job;
 import com.tasker.model.JobStatus;
 import com.tasker.security.UserPrincipal;
@@ -43,11 +44,11 @@ public class ReturnVisits {
     /** The agreed time is the booked time of the job, so setting off, the door and a no-show work as on the first visit. */
     private record Return(Instant latestAt, boolean agreed, boolean moved, Instant proposedFor, String proposedBy) {}
 
-    private static final Duration WITHIN = Duration.ofDays(3);
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Nairobi"));
 
     private final JobAccess access;
     private final JobViews views;
+    private final WorkViews works;
     private final OpenVisits visits;
     private final Changes changes;
     private final CallOut callOut;
@@ -57,10 +58,11 @@ public class ReturnVisits {
     private final JdbcClient db;
     private final Clock clock;
 
-    ReturnVisits(JobAccess access, JobViews views, OpenVisits visits, Changes changes, CallOut callOut, CaseQueue cases, JobMessages messages,
+    ReturnVisits(JobAccess access, JobViews views, WorkViews works, OpenVisits visits, Changes changes, CallOut callOut, CaseQueue cases, JobMessages messages,
                  Settings settings, JdbcClient db, Clock clock) {
         this.access = access;
         this.views = views;
+        this.works = works;
         this.visits = visits;
         this.changes = changes;
         this.callOut = callOut;
@@ -89,8 +91,7 @@ public class ReturnVisits {
             throw conflict("MOVED_ONCE", "The date was already moved once. It cannot move again.");
         }
         refuseAfterSettingOff(jobId);
-        Instant latest = known != null ? known.latestAt() : db.sql("SELECT paid_at FROM changes WHERE job_id = ? AND kind = 'LABOUR' AND status = 'PAID'").param(jobId)
-                .query(Timestamp.class).single().toInstant().plus(WITHIN);
+        Instant latest = known != null ? known.latestAt() : works.returnUntil(jobId);
         if (!time.isAfter(clock.instant()) || time.isAfter(latest) || job.getStatus() == JobStatus.RETURN_DUE && time.equals(job.getStartsAt())) {
             throw ApiException.invalid("time", "Choose a new time before " + WHEN.format(latest) + ".");
         }

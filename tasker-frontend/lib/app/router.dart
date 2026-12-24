@@ -19,6 +19,10 @@ import '../features/jobs/presentation/screens/job_detail_screen.dart';
 import '../features/jobs/presentation/screens/job_list_screen.dart';
 import '../features/jobs/presentation/screens/no_one_here_screen.dart';
 import '../features/jobs/presentation/screens/provider_match_screen.dart';
+import '../features/jobs/presentation/screens/extra_labour_screen.dart';
+import '../features/jobs/presentation/screens/price_screen.dart';
+import '../features/jobs/presentation/screens/return_screen.dart';
+import '../features/jobs/presentation/screens/size_screen.dart';
 import '../features/jobs/presentation/screens/shopping_list_screen.dart';
 import '../features/payment/presentation/screens/payment_screen.dart';
 
@@ -122,6 +126,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/:jobId/answer',
         builder: (context, state) => AnswerReportScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/price',
+        builder: (context, state) => PriceScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/size',
+        builder: (context, state) => SizeScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/extra-labour',
+        builder: (context, state) => ExtraLabourScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/return',
+        builder: (context, state) => ReturnScreen(jobId: state.pathParameters['jobId']!),
       ),
       GoRoute(
         path: '/jobs/:jobId/shopping-list',

@@ -38,6 +38,9 @@ class Job {
 
   final Visit? visit;
 
+  /// From the start code on.
+  final Work? work;
+
   /// The answer of the server, to keep for a moment without signal.
   final Map<String, dynamic> raw;
 
@@ -70,6 +73,7 @@ class Job {
         serviceId = '${json['serviceId'] ?? ''}',
         photos = List<String>.from(json['photos'] ?? []),
         raw = json,
+        work = json['work'] == null ? null : Work.fromJson(json['work']),
         visit = json['visit'] == null ? null : Visit.fromJson(json['visit']),
         steps = savedAt != null ? const {} : {...List<String>.from(json['steps'] ?? [])};
 
@@ -81,12 +85,140 @@ class Job {
       const {'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION', 'DISPUTED'}.contains(status);
 
   /// The provider is expected, so the client has a start code.
-  bool get hasCode => clientName != null && (status == 'BOOKED' || status == 'ON_THE_WAY');
+  bool get hasCode => clientName != null && const {'BOOKED', 'ON_THE_WAY', 'RETURN_DUE'}.contains(status);
+
+  /// The provider is on the way or at the door. A return visit keeps its own status.
+  bool get isOnTheWay => status == 'ON_THE_WAY' || status == 'RETURN_DUE' && visit?.setOffAt != null;
+
+  /// What the client has paid or pays in all.
+  int? get wholeKes => work?.labourKes ?? priceKes;
 
   /// First name only, for sentences.
   String get providerFirstName => (providerName ?? askedName)?.split(' ').first ?? 'The provider';
 
   static DateTime? _time(Object? text) => text == null ? null : DateTime.parse(text as String);
+}
+
+/// What both sides see from the start code to the end.
+class Work {
+  final DateTime startedAt;
+
+  /// Hourly jobs: the end of the time that was paid.
+  final DateTime? paidUntil;
+
+  /// Quote jobs: the whole paid labour price. The call-out fee is part of it.
+  final int? labourKes;
+  final Change? change;
+  final ReturnVisit? returnVisit;
+  final Finish? finish;
+
+  /// Only the call-out fee is left.
+  final bool visitOnly;
+
+  /// For the provider only, while working.
+  final Limits? limits;
+
+  Work.fromJson(Map<String, dynamic> json)
+      : startedAt = DateTime.parse(json['startedAt']),
+        paidUntil = Job._time(json['paidUntil']),
+        labourKes = json['labourKes'],
+        change = json['change'] == null ? null : Change.fromJson(json['change']),
+        returnVisit = json['returnVisit'] == null ? null : ReturnVisit.fromJson(json['returnVisit']),
+        finish = json['finish'] == null ? null : Finish.fromJson(json['finish']),
+        visitOnly = json['visitOnly'] ?? false,
+        limits = json['limits'] == null ? null : Limits.fromJson(json['limits']);
+}
+
+/// Something that waits for an answer or a payment: the labour price, another size, more hours or more labour.
+class Change {
+  final String id;
+
+  /// LABOUR, SIZE, HOURS or EXTRA_LABOUR.
+  final String kind;
+  final bool sentByMe;
+  final String? size;
+  final int? hours, labourKes;
+
+  /// Less than zero goes back to the client.
+  final int dueKes;
+  final int priceAfterKes;
+  final int? youGetAfterKes;
+  final String? reason, photoId;
+
+  /// The other side agreed, and the client still has to pay.
+  final bool approved;
+  final DateTime answerBy;
+
+  Change.fromJson(Map<String, dynamic> json)
+      : id = json['id'],
+        kind = json['kind'],
+        sentByMe = json['sentByMe'],
+        size = json['size'],
+        hours = json['hours'],
+        labourKes = json['labourKes'],
+        dueKes = json['dueKes'],
+        priceAfterKes = json['priceAfterKes'],
+        youGetAfterKes = json['youGetAfterKes'],
+        reason = json['reason'],
+        photoId = json['photoId'],
+        approved = json['status'] == 'APPROVED',
+        answerBy = DateTime.parse(json['answerBy']);
+
+  /// For example "1 more hour" or "2 bedrooms".
+  String get what => switch (kind) {
+        'LABOUR' => 'Labour',
+        'SIZE' => size ?? 'Another size',
+        'HOURS' => hours == 1 ? '1 more hour' : '$hours more hours',
+        _ => 'Extra labour',
+      };
+}
+
+/// Coming back once with the parts that the client bought.
+class ReturnVisit {
+  final DateTime latest;
+  final bool agreed, moved, proposedByMe;
+
+  /// A time that waits for an answer.
+  final DateTime? proposedFor;
+
+  ReturnVisit.fromJson(Map<String, dynamic> json)
+      : latest = DateTime.parse(json['latest']),
+        agreed = json['agreed'],
+        moved = json['moved'],
+        proposedByMe = json['proposedByMe'],
+        proposedFor = Job._time(json['proposedFor']);
+}
+
+class Finish {
+  final DateTime finishedAt;
+
+  /// Hourly jobs: paid time that was not used.
+  final int minutesLeft;
+  final DateTime? moreWorkUntil;
+  final String? photoId;
+
+  Finish.fromJson(Map<String, dynamic> json)
+      : finishedAt = DateTime.parse(json['finishedAt']),
+        minutesLeft = json['minutesLeft'],
+        moreWorkUntil = Job._time(json['moreWorkUntil']),
+        photoId = json['photoId'];
+}
+
+/// What the provider can fill in. The server checks it again.
+class Limits {
+  final int commissionPercent, answerMinutes;
+  final DateTime? sizeUntil, returnUntil;
+  final int? mostLabourKes, mostHours;
+
+  Limits.fromJson(Map<String, dynamic> json)
+      : commissionPercent = json['commissionPercent'],
+        answerMinutes = json['answerMinutes'],
+        sizeUntil = Job._time(json['sizeUntil']),
+        returnUntil = Job._time(json['returnUntil']),
+        mostLabourKes = json['mostLabourKes'],
+        mostHours = json['mostHours'];
+
+  int youGet(int kes) => kes - kes * commissionPercent ~/ 100;
 }
 
 /// The planned or latest visit of a paid job.

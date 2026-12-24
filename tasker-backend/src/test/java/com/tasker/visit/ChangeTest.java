@@ -189,6 +189,24 @@ class ChangeTest extends WorkTestBase {
         assertThat(change(mary, true, "type", "EXTRA_LABOUR", "labour", "500", "reason", "More pipe").getStatus()).isEqualTo(200);
     }
 
+    // ---- what the app shows before sending
+
+    @Test
+    void theProviderSeesTheLimitsAndTheClientDoesNot() throws Exception {
+        labourPaid();
+        assertThat(view(mary, "work.limits.mostLabourKes")).isEqualTo("1500");
+        assertThat(view(mary, "work.limits.commissionPercent")).isEqualTo("10");
+        assertThat(view(mary, "work.limits.returnUntil")).isEqualTo(clock.instant().plus(Duration.ofDays(3)).toString());
+        assertThat(view(amina, "work.limits")).isNull();
+    }
+
+    @Test
+    void theLimitsFitTheTypeOfJob() throws Exception {
+        started(2500, "FIXED");
+        assertThat(view(mary, "work.limits.sizeUntil")).isEqualTo("2027-01-06T07:15:00Z");
+        assertThat(view(mary, "work.limits.mostLabourKes")).isNull();
+    }
+
     // ---- all changes
 
     @Test

@@ -59,6 +59,12 @@ final startCodeProvider = FutureProvider.autoDispose.family<String?, String>((re
   }
 });
 
+/// What cancelling costs now. The server checks the amount again when it happens.
+final cancelCostProvider = FutureProvider.autoDispose.family<CancelCost, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.read(jobRemoteDsProvider).cancelCost(id);
+});
+
 final shoppingListProvider = FutureProvider.autoDispose.family<ShoppingList, String>((ref, id) {
   ref.watch(userIdProvider);
   return ref.read(jobRemoteDsProvider).shoppingList(id);
