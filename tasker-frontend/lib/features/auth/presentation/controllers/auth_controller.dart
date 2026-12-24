@@ -7,6 +7,9 @@ import '../../../../core/storage/secure_storage_service.dart';
 import '../../data/datasources/auth_remote_ds.dart';
 import '../../domain/models/user.dart';
 
+/// A code is still needed. [setupKey] is set when an admin has no authenticator app connected yet.
+typedef CodeStep = ({String kind, String challengeId, String? setupKey});
+
 /// True while someone must log in again to go on. The screen they were on stays open underneath.
 final loginNeededAgainProvider = StateProvider<bool>((ref) => false);
 
@@ -20,15 +23,16 @@ class AuthController extends AsyncNotifier<User?> {
     ref.read(sessionProvider).onEnded = () => ref.read(loginNeededAgainProvider.notifier).state = true;
     final saved = await _storage.getUser();
     if (saved == null) return null;
-    unawaited(Future(_updateProfile)); // opens at once; no signal is not a problem
+    unawaited(Future(updateProfile)); // opens at once; no signal is not a problem
     return User.fromJson(saved);
   }
 
-  Future<void> _updateProfile() async {
+  /// Asks the server for the profile again, for example after a phone number was confirmed.
+  Future<void> updateProfile() async {
     try {
-      final before = state.value?.id;
+      final before = state.valueOrNull?.id;
       final profile = await _server.me();
-      if (state.value?.id == before && before != null) await _show(profile);
+      if (state.valueOrNull?.id == before && before != null) await _show(profile);
     } catch (_) {
       // Keep what we have. If the login really ended, the session says so itself.
     }
@@ -39,8 +43,8 @@ class AuthController extends AsyncNotifier<User?> {
     state = AsyncData(User.fromJson(profile));
   }
 
-  /// Returns the ID of the next step when an SMS code is needed, or null when the person is in.
-  Future<String?> login(String phone, String password) async {
+  /// Returns the next step when a code is needed, or null when the person is in.
+  Future<CodeStep?> login(String phone, String password) async {
     try {
       return await _finish(await _server.login(phone, password, await _storage.deviceId()));
     } catch (e) {
@@ -70,17 +74,14 @@ class AuthController extends AsyncNotifier<User?> {
     }
   }
 
-  Future<String?> _finish(Map<String, dynamic> answer) async {
+  Future<CodeStep?> _finish(Map<String, dynamic> answer) async {
     final next = answer['next'];
-    if (next == 'SMS_CODE') return answer['challengeId'] as String;
-    if (next != null || answer['role'] == 'ADMIN') {
-      throw const ApiError('Admin pages are not in this app yet.');
-    }
+    if (next != null) return (kind: next as String, challengeId: answer['challengeId'] as String, setupKey: answer['setupKey'] as String?);
     await ref.read(sessionProvider).start(answer);
     // Enough to open the app, even if the signal drops now. The full profile follows.
     await _show({'id': answer['userId'], 'fullName': answer['fullName'], 'role': answer['role']});
     ref.read(loginNeededAgainProvider.notifier).state = false;
-    unawaited(_updateProfile());
+    unawaited(updateProfile());
     return null;
   }
 
@@ -94,4 +95,4 @@ class AuthController extends AsyncNotifier<User?> {
 final authControllerProvider = AsyncNotifierProvider<AuthController, User?>(() => AuthController());
 
 /// Changes when another person logs in, so that nobody sees the last person's jobs.
-final userIdProvider = Provider<String?>((ref) => ref.watch(authControllerProvider.select((user) => user.value?.id)));
+final userIdProvider = Provider<String?>((ref) => ref.watch(authControllerProvider.select((user) => user.valueOrNull?.id)));

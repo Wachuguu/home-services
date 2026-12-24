@@ -3,24 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/domain/models/user.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
-import '../features/auth/presentation/screens/splash_screen.dart';
+import '../features/admin/presentation/screens/admin_home_screen.dart';
+import '../features/admin/presentation/screens/check_provider_screen.dart';
+import '../features/auth/presentation/screens/welcome_screen.dart';
+import '../features/provider/presentation/screens/apply_screen.dart';
+import '../features/provider/presentation/screens/prices_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/home/presentation/screens/client_home_screen.dart';
 import '../features/home/presentation/screens/provider_home_screen.dart';
-import '../features/categories/presentation/screens/category_grid_screen.dart';
 import '../features/jobs/presentation/screens/create_job_screen.dart';
 import '../features/jobs/presentation/screens/job_detail_screen.dart';
 import '../features/jobs/presentation/screens/job_list_screen.dart';
 import '../features/jobs/presentation/screens/provider_match_screen.dart';
 import '../features/payment/presentation/screens/payment_screen.dart';
-import '../features/profile/presentation/screens/profile_screen.dart';
 
 /// Open to everyone. All other pages need a login.
-const _publicPages = {'/client-home', '/categories'};
-const _loginPages = {'/login', '/register'};
+const _publicPages = {'/client-home'};
+const _loginPages = {'/welcome', '/login', '/register'};
 
-String _home(User user) => user.role == 'CLIENT' ? '/client-home' : '/provider-home';
+String _home(User user) => switch (user.role) { 'CLIENT' => '/client-home', 'ADMIN' => '/admin', _ => '/provider-home' };
 
 /// The page someone wanted before they had to log in. Only pages inside the app.
 String? _wanted(Uri page) {
@@ -33,7 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final navigator = GlobalKey<NavigatorState>();
   final changed = ValueNotifier(0);
   ref.onDispose(changed.dispose);
-  ref.listen(authControllerProvider.select((auth) => (auth.isLoading, auth.value?.id)), (_, __) => changed.value++);
+  ref.listen(authControllerProvider.select((auth) => (auth.isLoading, auth.valueOrNull?.id)), (_, __) => changed.value++);
 
   final router = GoRouter(
     navigatorKey: navigator,
@@ -46,11 +48,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       String withWanted(String path) => Uri(path: path, queryParameters: {'from': wanted ?? state.uri.toString()}).toString();
 
       if (auth.isLoading) return page == '/' ? null : withWanted('/');
-      final user = auth.value;
+      final user = auth.valueOrNull;
       if (user == null) {
-        if (page == '/') return wanted ?? '/login';
+        if (page == '/') return wanted ?? '/welcome';
         return _publicPages.contains(page) || _loginPages.contains(page) ? null : withWanted('/login');
       }
+      // The server refuses everyone else anyway. This only avoids showing an empty page.
+      if (page.startsWith('/admin') && user.role != 'ADMIN') return _home(user);
       if (page != '/' && !_loginPages.contains(page)) return null;
       return wanted ?? _home(user);
     },
@@ -60,12 +64,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const RegisterScreen(),
+        builder: (context, state) => RegisterScreen(asProvider: state.uri.queryParameters['as'] == 'provider'),
       ),
       GoRoute(
         path: '/client-home',
@@ -76,8 +84,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ProviderHomeScreen(),
       ),
       GoRoute(
-        path: '/categories',
-        builder: (context, state) => const CategoryGridScreen(),
+        path: '/apply',
+        builder: (context, state) => const ApplyScreen(),
+      ),
+      GoRoute(
+        path: '/prices',
+        builder: (context, state) => const PricesScreen(),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminHomeScreen(),
+      ),
+      GoRoute(
+        path: '/admin/providers/:id',
+        builder: (context, state) => CheckProviderScreen(providerId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/jobs/create/:categoryId',
@@ -99,10 +119,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/payment/:jobId',
         builder: (context, state) => PaymentScreen(jobId: state.pathParameters['jobId']!),
       ),
-      GoRoute(
-        path: '/profile',
-        builder: (context, state) => const ProfileScreen(),
-      ),
     ],
   );
   ref.onDispose(router.dispose);
@@ -119,7 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final pages = [open.uri, ...open.matches.whereType<ImperativeRouteMatch>().map((match) => match.matches.uri)];
       if (pages.length == 1) return;
       final wanted = pages.map(_wanted).nonNulls.lastOrNull;
-      router.go(_home(ref.read(authControllerProvider).value!));
+      router.go(_home(ref.read(authControllerProvider).valueOrNull!));
       // On top of home, so that Back leads home.
       if (wanted != null) WidgetsBinding.instance.addPostFrameCallback((_) => router.push(wanted));
     }
@@ -135,7 +151,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     } else if (!needed && onTop != null) {
       if (onTop!.isActive) top.removeRoute(onTop!);
       onTop = null;
-      final now = ref.read(authControllerProvider).value;
+      final now = ref.read(authControllerProvider).valueOrNull;
       if (now != null && now.id != before) router.go(_home(now));
     }
   });

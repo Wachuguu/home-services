@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/app.dart';
 import 'package:tasker_frontend/core/config/brand.dart';
 
-/// The app opens and shows the login screen.
+/// The app opens and shows the welcome page.
 void main() {
-  testWidgets('a person who is not logged in reaches the login screen', (tester) async {
+  testWidgets('a person who is not logged in sees the logo and three ways to go on', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
 
     await tester.pumpWidget(const ProviderScope(child: HomeServicesApp()));
@@ -15,8 +15,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(find.text('Log In'), findsWidgets);
-    expect(find.text(Brand.name), findsOneWidget);
+    expect(find.bySemanticsLabel(Brand.name), findsOneWidget);
+    expect(find.text('Find someone'), findsOneWidget);
+    expect(find.text('I already have an account'), findsOneWidget);
     expect(find.text(Brand.slogan), findsOneWidget);
   });
 }

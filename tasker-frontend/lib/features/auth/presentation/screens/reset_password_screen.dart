@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../shared/widgets/look.dart';
 import '../../data/datasources/auth_remote_ds.dart';
-import '../widgets/auth_text_field.dart';
-import '../widgets/gradient_button.dart';
 
 /// A plain screen until the real one is designed.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -25,7 +24,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   ApiError? _error;
 
   Future<void> _next() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!formIsReady(_formKey)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -53,52 +52,35 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     final fields = _error?.fields ?? const {};
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AuthTextField(
-              controller: _phone,
-              label: 'Phone number',
-              hint: '0712 345 678',
-              prefixIcon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
-              validator: Validators.validatePhone,
-            ),
+      body: Form(
+        key: _formKey,
+        child: ZPage(
+          title: 'New password',
+          subtitle: _codeSent ? 'If this number has an account, we have sent a code to it' : 'We send a code to your phone',
+          back: 'Log in',
+          onBack: () => Navigator.of(context).pop(),
+          bottom: [
+            if (_error != null && fields.isEmpty) Small(_error!.message, bad: true),
+            MainButton(_codeSent ? 'Change my password' : 'Send me a code', busy: _busy, onPressed: _next),
+          ],
+          children: [
+            ZField('Phone number',
+                controller: _phone, hint: '0712 345 678', keyboard: TextInputType.phone, validator: Validators.validatePhone),
             if (_codeSent) ...[
-              const SizedBox(height: 16),
-              const Text('If this number has an account, we have sent a code to it.'),
-              const SizedBox(height: 16),
-              AuthTextField(
-                controller: _code,
-                label: 'Code',
-                hint: '6 digits',
-                prefixIcon: Icons.sms_outlined,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                validator: (v) => Validators.validateRequired(v, 'Code'),
-              ),
-              const SizedBox(height: 16),
-              AuthTextField(
-                controller: _password,
-                label: 'New password',
-                hint: 'At least 10 characters',
-                prefixIcon: Icons.lock_outline,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: Validators.validateNewPassword,
-                errorText: fields['newPassword'],
-              ),
+              ZField('Code',
+                  controller: _code,
+                  keyboard: TextInputType.number,
+                  autofill: const [AutofillHints.oneTimeCode],
+                  validator: (v) => Validators.validateRequired(v, 'Code')),
+              ZField('New password',
+                  controller: _password,
+                  secret: true,
+                  helper: 'At least 10 characters. You can paste it.',
+                  autofill: const [AutofillHints.newPassword],
+                  error: fields['newPassword'],
+                  validator: Validators.validateNewPassword),
             ],
-            if (_error != null && fields.isEmpty) ...[
-              const SizedBox(height: 16),
-              Text(_error!.message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-            const SizedBox(height: 24),
-            GradientButton(text: _codeSent ? 'Change password' : 'Send code', isLoading: _busy, onPressed: _next),
-          ]),
+          ],
         ),
       ),
     );

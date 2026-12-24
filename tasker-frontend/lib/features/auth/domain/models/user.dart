@@ -9,6 +9,10 @@ class User {
   final double? longitude;
   final String? address;
   final bool? isAvailable;
+  final bool phoneVerified;
+
+  /// For a provider: an admin checked them, so clients can find them.
+  final bool approved;
   final double? rating;
   final int? totalReviews;
 
@@ -22,6 +26,8 @@ class User {
     this.longitude,
     this.address,
     this.isAvailable,
+    this.phoneVerified = false,
+    this.approved = false,
     this.rating,
     this.totalReviews,
   });
@@ -37,6 +43,8 @@ class User {
       longitude: json['longitude']?.toDouble(),
       address: json['address'],
       isAvailable: json['isAvailable'],
+      phoneVerified: json['phoneVerified'] ?? false,
+      approved: json['approved'] ?? false,
       rating: json['rating']?.toDouble(),
       totalReviews: json['totalReviews'],
     );
@@ -53,6 +61,8 @@ class User {
       'longitude': longitude,
       'address': address,
       'isAvailable': isAvailable,
+      'phoneVerified': phoneVerified,
+      'approved': approved,
       'rating': rating,
       'totalReviews': totalReviews,
     };

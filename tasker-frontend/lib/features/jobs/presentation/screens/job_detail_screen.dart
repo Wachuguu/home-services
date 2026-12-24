@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/config/brand.dart';
+import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/network/api_error.dart';
+import '../../../../core/photos/photos.dart';
 import '../../../../core/utils/kenya_time.dart';
 import '../../../../core/utils/money.dart';
-import '../../../../shared/widgets/app_scaffold.dart';
-import '../../../../shared/widgets/gradient_app_bar.dart';
-import '../../../../shared/widgets/try_again.dart';
-import '../../../auth/presentation/widgets/gradient_button.dart';
+import '../../../../shared/widgets/look.dart';
 import '../../data/datasources/job_remote_ds.dart';
 import '../../domain/models/job.dart';
 import '../controllers/job_controller.dart';
-import '../widgets/job_status_badge.dart';
+import '../widgets/booking_parts.dart';
 
 /// One job, for the client and for the provider. The buttons follow [Job.steps] from the server.
 class JobDetailScreen extends ConsumerStatefulWidget {
@@ -34,7 +34,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     super.initState();
     // While someone is waiting for the other side, look every 20 seconds.
     _refresh = Timer.periodic(const Duration(seconds: 20), (_) {
-      final status = ref.read(jobProvider(widget.jobId)).value?.status;
+      final status = ref.read(jobProvider(widget.jobId)).valueOrNull?.status;
       if (status == 'REQUESTED' || status == 'ACCEPTED') ref.invalidate(jobProvider(widget.jobId));
     });
   }
@@ -63,80 +63,121 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final job = ref.watch(jobProvider(widget.jobId));
-    return AppScaffold(
-      appBar: const GradientAppBar(title: 'Your job'),
-      body: job.when(
-        skipLoadingOnRefresh: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => TryAgain(error: e, onRetry: () => ref.invalidate(jobProvider(widget.jobId))),
-        data: (job) => RefreshIndicator(
-          onRefresh: () => ref.refresh(jobProvider(widget.jobId).future),
-          child: ListView(padding: const EdgeInsets.all(20), children: _content(job)),
-        ),
-      ),
+    return Scaffold(
+      body: job.hasValue
+          ? _page(job.value!)
+          : ZWaiting(title: 'Your job', back: 'Back', error: job.error, onRetry: () => ref.invalidate(jobProvider(widget.jobId))),
     );
   }
 
-  List<Widget> _content(Job job) {
+  Widget _page(Job job) {
     final id = job.id;
+    final (title, subtitle) = _now(job);
+    final asked = job.steps.contains('ACCEPT');
+    final open = job.questions.where((q) => q.answer == null).toList();
+    return ZPage(
+      title: title,
+      subtitle: subtitle,
+      back: 'Back',
+      onRefresh: () => ref.refresh(jobProvider(id).future),
+      bottom: [
+        if (asked) ...[
+          const Small('You see the address and phone number after the client pays.'),
+          MainButton('Accept${job.youGetKes == null ? '' : ' for ${kes(job.youGetKes!)}'}',
+              busy: _busy, onPressed: () => _do((jobs) => jobs.act(id, 'accept'))),
+        ],
+        if (job.steps.contains('CHOOSE_PROVIDER')) MainButton('Choose who comes', onPressed: () => context.push('/jobs/$id/providers')),
+        if (job.steps.contains('PAY')) MainButton('Pay ${kes(job.priceKes ?? 0)}', onPressed: () => context.push('/payment/$id')),
+        if (job.steps.contains('DECLINE'))
+          SideButton('I can’t do this one', onPressed: _busy ? null : () => _do((jobs) => jobs.act(id, 'decline'), leave: true)),
+        if (job.steps.contains('WITHDRAW_REQUEST'))
+          SideButton('Ask someone else', onPressed: _busy ? null : () => _do((jobs) => jobs.takeRequestBack(id))),
+        // Leaving a paid job comes with refunds, which are not built yet.
+        if (job.steps.contains('WITHDRAW') && job.status == 'ACCEPTED')
+          QuietButton('I can no longer come', danger: true, onPressed: _busy ? null : () => _leave(job)),
+        if (job.steps.contains('CANCEL') && (job.status == 'REQUESTED' || job.status == 'ACCEPTED'))
+          QuietButton('Cancel this job', danger: true, onPressed: _busy ? null : () => _cancel(job)),
+      ],
+      children: [
+        // For the client: what the provider wants to know comes first.
+        if (job.steps.contains('ANSWER_QUESTION'))
+          for (final question in open)
+            _AnswerCard(question: question, onAnswer: (text) => _do((jobs) => jobs.answer(id, question.id, text))),
+        if (job.youGetKes != null)
+          BigNumber(
+              name: 'You get',
+              value: kes(job.youGetKes!),
+              text: 'Client pays ${kes(job.priceKes!)}. ${Brand.name} keeps ${kes(job.priceKes! - job.youGetKes!)}.'),
+        if (job.clientName != null && job.status != 'CANCELLED') _Progress(job: job),
+        InfoCard([
+          if (!asked) ('Job', job.title),
+          ('When', kenyaTime(job.startsAt)),
+          ('Where', [if (job.estate != null) job.estate!, job.area].join(', ')),
+          if (job.landmark != null) ('Landmark', job.landmark!),
+          if (job.distanceKm != null) ('Distance', 'About ${job.distanceKm} km'),
+          if (job.clientName != null && job.providerName != null) ('Provider', job.providerName!),
+          if (job.youGetKes == null && job.priceKes != null) (job.pricingType == 'QUOTE' ? 'Call-out fee' : 'Price', kes(job.priceKes!)),
+          for (final answer in job.answers) (answer.question, answer.answer),
+          for (final question in job.questions)
+            if (question.answer != null) (question.text, question.answer!),
+        ]),
+        if (job.description.isNotEmpty) ZCard(child: SizedBox(width: double.infinity, child: Text(job.description))),
+        ..._photos(job),
+        if (job.steps.contains('ASK_QUESTION')) ...[
+          const Section('Ask before you answer'),
+          if (open.isNotEmpty)
+            Panel(open.first.text, title: 'Waiting for the client:')
+          else if (job.canAsk.isNotEmpty)
+            SideButton('Choose a question', onPressed: _busy ? null : () => _askQuestion(job)),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _photos(Job job) {
+    final mayChange = job.clientName != null && job.status == 'REQUESTED' && (job.steps.contains('CHOOSE_PROVIDER') || job.steps.contains('WITHDRAW_REQUEST'));
+    if (job.photos.isEmpty && !mayChange) return const [];
     return [
-      Text(job.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      Align(alignment: Alignment.centerLeft, child: JobStatusBadge(status: job.status)),
-      const SizedBox(height: 12),
-      if (_explanation(job) case final text?) Text(text, style: const TextStyle(fontSize: 16)),
-      const Divider(height: 32),
-      _line('When', kenyaTime(job.startsAt)),
-      _line('Where', [if (job.estate != null) job.estate!, job.area].join(', ')),
-      if (job.landmark != null) _line('Landmark', job.landmark!),
-      if (job.distanceKm != null) _line('Distance', 'About ${job.distanceKm} km'),
-      if (job.providerName != null) _line('Provider', job.providerName!),
-      if (job.priceKes != null) _line(job.pricingType == 'QUOTE' ? 'Call-out fee' : 'Price', kes(job.priceKes!)),
-      if (job.youGetKes != null) Text('You get ${kes(job.youGetKes!)} after our commission.', style: const TextStyle(fontSize: 16)),
-      if (job.description.isNotEmpty) _line('Details', job.description),
-      for (final answer in job.answers) _line(answer.question, answer.answer),
-      for (final question in job.questions)
-        if (question.answer != null) _line(question.text, question.answer!),
-      const SizedBox(height: 16),
-      if (job.steps.contains('ANSWER_QUESTION'))
-        for (final question in job.questions.where((q) => q.answer == null))
-          _AnswerCard(question: question, onAnswer: (text) => _do((jobs) => jobs.answer(id, question.id, text))),
-      if (job.steps.contains('CHOOSE_PROVIDER'))
-        _button('Choose a provider', () => context.push('/jobs/$id/providers')),
-      if (job.steps.contains('PAY')) _button('Pay ${kes(job.priceKes ?? 0)}', () => context.push('/payment/$id')),
-      if (job.steps.contains('ACCEPT')) _button('Accept', () => _do((jobs) => jobs.act(id, 'accept'))),
-      if (job.steps.contains('ASK_QUESTION') && job.canAsk.isNotEmpty && job.questions.every((q) => q.answer != null))
-        _button('Ask a question', () => _askQuestion(job), quiet: true),
-      if (job.steps.contains('DECLINE'))
-        _button('Decline', () => _do((jobs) => jobs.act(id, 'decline'), leave: true), quiet: true),
-      if (job.steps.contains('WITHDRAW_REQUEST'))
-        _button('Ask someone else', () => _do((jobs) => jobs.takeRequestBack(id)), quiet: true),
-      // Leaving a paid job comes with refunds, which are not built yet.
-      if (job.steps.contains('WITHDRAW') && job.status == 'ACCEPTED')
-        _button('I can no longer come', () => _sure('Tell the client you cannot come?', 'Yes, I cannot come',
-            () => _do((jobs) => jobs.act(id, 'withdraw'), leave: true)), quiet: true),
-      if (job.steps.contains('CANCEL') && (job.status == 'REQUESTED' || job.status == 'ACCEPTED'))
-        _button('Cancel this job', () => _sure('Cancel this job? You have not paid, so it costs nothing.', 'Yes, cancel',
-            () => _do((jobs) => jobs.act(id, 'cancel'))), quiet: true),
+      const Section('Photos'),
+      PhotoRow(
+        photos: [
+          for (final (i, photo) in job.photos.indexed) PrivatePhoto('${ApiEndpoints.photos(job.id)}/$photo', label: 'Photo ${i + 1} of the job'),
+        ],
+        onAdd: mayChange && job.photos.length < 5 && !_busy ? () => _addPhoto(job) : null,
+        onRemove: mayChange && !_busy ? (i) => _do((jobs) => jobs.removePhoto(job.id, job.photos[i])) : null,
+      ),
     ];
   }
 
+  Future<void> _addPhoto(Job job) async {
+    final photo = await askForPhoto(context, ref);
+    if (photo != null) await _do((jobs) => jobs.addPhoto(job.id, photo));
+  }
+
   /// What is happening now and what comes next.
-  static String? _explanation(Job job) => switch (job.status) {
-        'REQUESTED' when job.steps.contains('ACCEPT') => 'Please answer before ${kenyaTime(job.answerBy!)}. The client pays after you accept.',
-        'REQUESTED' when job.askedName != null =>
-          'Waiting for ${job.askedName}, until ${kenyaTime(job.answerBy!)}. You have not paid anything.',
-        'REQUESTED' => 'Choose who should come. You have not paid anything.',
-        'ACCEPTED' when job.steps.contains('PAY') => '${job.providerName} said yes. Pay before ${kenyaTime(job.payBy!)} to book.',
-        'ACCEPTED' => 'You accepted. We tell you as soon as the client has paid. Please do not go before that.',
-        _ => null,
+  static (String, String?) _now(Job job) => switch (job.status) {
+        'REQUESTED' when job.steps.contains('ACCEPT') => (job.title, 'Please answer before ${kenyaTime(job.answerBy!)}'),
+        'REQUESTED' when job.askedName != null => (
+            'Waiting for ${job.askedName}',
+            '${job.askedName} can answer until ${kenyaTime(job.answerBy!)}. You have not paid anything.'
+          ),
+        'REQUESTED' => ('Choose who comes', 'You have not paid anything.'),
+        'ACCEPTED' when job.steps.contains('PAY') => (
+            '${job.providerName!.split(' ').first} said yes',
+            'Pay before ${kenyaTime(job.payBy!)} to book.'
+          ),
+        'ACCEPTED' => ('You accepted', 'We tell you as soon as the client has paid. Please do not go before that.'),
+        'BOOKED' => (job.clientName != null ? 'You’re booked' : 'Booked and paid', kenyaTime(job.startsAt)),
+        'CANCELLED' => ('Cancelled', 'Nothing more will happen with this job.'),
+        _ => (job.title, null),
       };
 
   Future<void> _askQuestion(Job job) async {
     final question = await showModalBottomSheet<JobQuestion>(
       context: context,
+      shape: const RoundedRectangleBorder(),
       builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 12), children: [
           for (final question in job.canAsk) ListTile(title: Text(question.text), onTap: () => Navigator.pop(context, question)),
         ]),
       ),
@@ -144,34 +185,67 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     if (question != null) await _do((jobs) => jobs.ask(job.id, question.id));
   }
 
-  Future<void> _sure(String question, String yes, VoidCallback then) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(content: Text(question), actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Go back')),
-        TextButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
-      ]),
-    );
-    if (sure == true) then();
+  Future<void> _leave(Job job) async {
+    if (await areYouSure(context,
+        title: 'You cannot come?', text: 'We tell the client, who then chooses someone else.', yes: 'I cannot come', no: 'Keep this job')) {
+      await _do((jobs) => jobs.act(job.id, 'withdraw'), leave: true);
+    }
   }
 
-  static Widget _line(String label, String value) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-          Text(value, style: const TextStyle(fontSize: 16)),
-        ]),
-      );
+  Future<void> _cancel(Job job) async {
+    if (await areYouSure(context,
+        title: 'Cancel this job?', text: 'You have not paid, so it costs nothing.', yes: 'Cancel this job', no: 'Keep my booking')) {
+      await _do((jobs) => jobs.act(job.id, 'cancel'));
+    }
+  }
+}
 
-  Widget _button(String label, VoidCallback onPressed, {bool quiet = false}) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: SizedBox(
-          height: 52,
-          child: quiet
-              ? OutlinedButton(onPressed: _busy ? null : onPressed, child: Text(label))
-              : GradientButton(text: label, isLoading: _busy, onPressed: onPressed),
+/// The steps of a job for the client: done, now, and still to come.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.job});
+  final Job job;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (job.providerName ?? job.askedName)?.split(' ').first ?? 'The provider';
+    final now = switch (job.status) {
+      'REQUESTED' => 0,
+      'ACCEPTED' => 1,
+      'BOOKED' => 2,
+      'COMPLETED' => 5,
+      'AWAITING_CONFIRMATION' => 4,
+      'ON_THE_WAY' => 2,
+      _ => 3,
+    };
+    final steps = [
+      now > 0 ? '$name said yes' : '$name says yes',
+      now > 1 ? 'You paid' : 'You pay',
+      '$name comes to you',
+      'The work',
+      'You confirm it’s done'
+    ];
+    return Column(spacing: 12, children: [
+      for (final (i, step) in steps.indexed)
+        MergeSemantics(
+          child: Row(spacing: 12, children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < now ? AppColors.success : i == now ? AppColors.green : AppColors.card,
+                border: Border.all(width: 2.5, color: i < now ? AppColors.success : i == now ? AppColors.teal : const Color(0xFFA9B1AD)),
+              ),
+              child: i < now ? const Icon(Icons.check, size: 16, color: Colors.white, semanticLabel: 'Done') : null,
+            ),
+            Expanded(
+              child: Text(step,
+                  style: TextStyle(fontWeight: i == now ? FontWeight.w800 : FontWeight.w400, color: i <= now ? AppColors.ink : AppColors.inkSoft)),
+            ),
+          ]),
         ),
-      );
+    ]);
+  }
 }
 
 /// The client answers a ready-made question by tapping a choice, or in a few words.
@@ -194,24 +268,16 @@ class _AnswerCardState extends State<_AnswerCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('The provider asks: ${widget.question.text}', style: const TextStyle(fontSize: 16)),
-          const SizedBox(height: 12),
+  Widget build(BuildContext context) => ZCard(
+        strong: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+          Text('The provider asks: ${widget.question.text}', style: const TextStyle(fontWeight: FontWeight.w700)),
           if (widget.question.choices.isNotEmpty)
-            Wrap(spacing: 8, children: [
-              for (final choice in widget.question.choices)
-                ActionChip(label: Text(choice), onPressed: () => widget.onAnswer(choice)),
-            ])
+            Choices<String>(all: {for (final choice in widget.question.choices) choice: choice}, chosen: null, onChoose: widget.onAnswer)
           else ...[
-            TextField(controller: _text, maxLength: 300, decoration: const InputDecoration(labelText: 'Your answer')),
-            ElevatedButton(onPressed: () => widget.onAnswer(_text.text), child: const Text('Send answer')),
+            ZField('Your answer', controller: _text, maxLength: 300, helper: 'Please leave out phone numbers.'),
+            SideButton('Send my answer', onPressed: () => widget.onAnswer(_text.text)),
           ],
         ]),
-      ),
-    );
-  }
+      );
 }

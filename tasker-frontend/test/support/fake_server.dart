@@ -8,13 +8,25 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/app.dart';
 import 'package:tasker_frontend/core/network/dio_client.dart';
+import 'package:tasker_frontend/core/photos/photos.dart';
 
 /// A job as the server shows it to its client, before a provider is chosen.
 const testJob = <String, dynamic>{
-  'id': 'j1', 'status': 'REQUESTED', 'service': 'House cleaning', 'pricingType': 'FIXED', 'size': '1 bedroom',
+  'id': 'j1', 'status': 'REQUESTED', 'serviceId': 1, 'service': 'House cleaning', 'pricingType': 'FIXED', 'size': '1 bedroom',
   'startsAt': '2027-01-06T07:00:00Z', 'area': 'Ongata Rongai', 'estate': 'Olekasasi', 'landmark': 'Blue gate',
   'client': {'id': 'u1', 'name': 'Amina'}, 'steps': ['CHOOSE_PROVIDER', 'CANCEL'],
 };
+
+/// A provider's application as an admin sees it.
+const adminDetails = <String, dynamic>{
+  'provider': {'providerId': 'p9', 'fullName': 'Mary Atieno', 'phoneNumber': '+254711000005', 'status': 'PENDING', 'submittedAt': '2027-01-03T07:00:00Z', 'suspended': false},
+  'phoneVerified': true, 'photos': ['ID_BACK', 'ID_FRONT', 'SELFIE'], 'openJobs': 0,
+  'referees': [{'name': 'J. Otieno', 'phoneNumber': '+254711000006'}, {'name': 'P. Njeri', 'phoneNumber': '+254711000007'}],
+  'services': [{'name': 'House cleaning, 1 bedroom', 'priceKes': 2500}],
+};
+
+/// The smallest possible picture.
+final onePixel = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 
 /// Answers the app's requests the way the real server does, and can lose the signal.
 class FakeServer implements HttpClientAdapter {
@@ -25,6 +37,8 @@ class FakeServer implements HttpClientAdapter {
   bool sessionEnded = false;
   bool phoneVerified = true;
   String role = 'CLIENT';
+  bool approved = true;
+  Map<String, dynamic> application = {'status': 'NONE', 'photos': []};
   Map<String, dynamic>? job;
   Map<String, dynamic>? choiceRefusal;
   Map<String, dynamic>? paymentRefusal;
@@ -84,7 +98,7 @@ class FakeServer implements HttpClientAdapter {
     }
     switch ((options.method, options.path)) {
       case ('GET', 'me'):
-        return _json(200, {'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': role, 'isAvailable': true, 'rating': 0, 'totalReviews': 0});
+        return _json(200, {'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': role, 'isAvailable': true, 'approved': approved, 'phoneVerified': phoneVerified, 'rating': 0, 'totalReviews': 0});
       case ('POST', 'me/phone/code'):
         return ResponseBody.fromString('', 202);
       case ('POST', 'me/phone/verify'):
@@ -110,6 +124,31 @@ class FakeServer implements HttpClientAdapter {
         return choiceRefusal != null ? _json(409, choiceRefusal!) : _json(200, job ?? testJob);
       case ('POST', 'payments/initiate'):
         return paymentRefusal != null ? _json(503, paymentRefusal!) : _json(200, {'status': 'PENDING'});
+      case ('GET', 'me/prices'):
+        return _json(200, [
+          {'serviceId': 1, 'service': 'House cleaning', 'pricingType': 'FIXED', 'sizeId': 7, 'size': '1 bedroom', 'minKes': 1500, 'maxKes': 4200, 'priceKes': null},
+          {'serviceId': 2, 'service': 'Cleaning help', 'pricingType': 'HOURLY', 'sizeId': null, 'size': null, 'minKes': 250, 'maxKes': 600, 'priceKes': 350},
+        ]);
+      case ('GET', 'me/application'):
+        return _json(200, application);
+      case ('POST', 'me/application/files'):
+        application = {...application, 'photos': [...application['photos'], options.queryParameters['kind']]};
+        return ResponseBody.fromString('', 204);
+      case ('POST', 'me/application'):
+        application = {...application, 'status': 'PENDING'};
+        return ResponseBody.fromString('', 201);
+      case ('POST', 'jobs/j1/photos'):
+        return loseJobAnswers ? _json(500, {}) : _json(201, {'id': 'x1'});
+      case ('PATCH', 'jobs/j1'):
+        return _json(200, job ?? testJob);
+      case ('GET', 'admin/providers'):
+        return _json(200, [adminDetails['provider']!]);
+      case ('GET', 'admin/providers/p9'):
+        return _json(200, adminDetails);
+      case ('GET', 'admin/settings'):
+        return _json(200, [{'key': 'late_cancel_kes', 'description': 'Late cancellation fee, KES', 'value': 300, 'startingValue': 300, 'lowest': 150, 'highest': 600}]);
+      case ('GET', final path) when path.contains('/files/') || path.contains('/photos/'):
+        return ResponseBody.fromBytes(onePixel, 200, headers: {Headers.contentTypeHeader: ['image/png']});
       default:
         return _json(200, []);
     }
@@ -123,11 +162,20 @@ class FakeServer implements HttpClientAdapter {
 }
 
 /// This phone is already logged in.
-void savedLogin({String role = 'CLIENT'}) => FlutterSecureStorage.setMockInitialValues({
+void savedLogin({String role = 'CLIENT', bool approved = true}) => FlutterSecureStorage.setMockInitialValues({
       'refresh_token': 'refresh-1',
       'device_id': 'd1',
-      'user': jsonEncode({'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': role, 'isAvailable': true}),
+      'user': jsonEncode({'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': role, 'isAvailable': true, 'approved': approved}),
     });
+
+/// The text field with this name above it.
+Finder field(String label) => find.byKey(ValueKey(label));
+
+/// Opens the login page from the welcome page.
+Future<void> goToLogin(WidgetTester tester) async {
+  await tester.tap(find.text('I already have an account'));
+  await wait(tester, steps: 6);
+}
 
 /// Fills in the booking form for a one-bedroom home tomorrow at 9:00. The test phone gives no location.
 Future<void> fillBooking(WidgetTester tester) async {
@@ -142,8 +190,8 @@ Future<void> fillBooking(WidgetTester tester) async {
   await wait(tester, steps: 5);
   await tester.tap(find.text('OK'));
   await wait(tester, steps: 5);
-  await tester.enterText(find.widgetWithText(TextFormField, 'Estate'), 'Olekasasi');
-  await tester.enterText(find.widgetWithText(TextFormField, 'Landmark'), 'Blue gate');
+  await tester.enterText(field('Estate'), 'Olekasasi');
+  await tester.enterText(field('Landmark'), 'Blue gate');
   await tester.ensureVisible(find.text('See who can come'));
   await wait(tester, steps: 3);
   await tester.tap(find.text('See who can come'));
@@ -151,18 +199,21 @@ Future<void> fillBooking(WidgetTester tester) async {
 }
 
 /// Opens the whole app on the fake server.
-Future<ProviderContainer> openApp(WidgetTester tester, FakeServer server) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+Future<ProviderContainer> openApp(WidgetTester tester, FakeServer server, {Size size = const Size(540, 1200)}) async {
+  tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(overrides: [httpAdapterProvider.overrideWithValue(server)]);
+  final container = ProviderContainer(overrides: [
+    httpAdapterProvider.overrideWithValue(server),
+    photoPickerProvider.overrideWithValue((_) async => onePixel),
+  ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const HomeServicesApp()));
   await wait(tester);
   return container;
 }
 
-/// The background moves all the time, so wait a fixed time instead of waiting for stillness.
+/// Some things keep moving, such as a loading circle, so wait a fixed time instead of waiting for stillness.
 Future<void> wait(WidgetTester tester, {int steps = 15}) async {
   for (var i = 0; i < steps; i++) {
     await tester.pump(const Duration(milliseconds: 100));

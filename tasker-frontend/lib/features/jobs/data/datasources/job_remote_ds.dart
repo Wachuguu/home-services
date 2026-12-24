@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/photos/photos.dart';
 import '../../domain/models/job.dart';
 import '../../domain/models/provider_match.dart';
 
@@ -29,6 +32,13 @@ class JobRemoteDs {
   /// [shownPrice] is what the client saw. The server refuses if it changed.
   Future<Job> choose(String id, String providerId, int shownPrice) =>
       _job('POST', ApiEndpoints.invitations(id), body: {'providerId': providerId, 'shownPrice': shownPrice});
+
+  /// Another size or time, while nobody is being asked.
+  Future<Job> change(String id, Map<String, dynamic> body) => _job('PATCH', ApiEndpoints.jobById(id), body: body);
+
+  Future<void> addPhoto(String id, Uint8List photo) => sendPhoto(_dio, ApiEndpoints.photos(id), photo);
+
+  Future<void> removePhoto(String id, String photoId) => _call('DELETE', '${ApiEndpoints.photos(id)}/$photoId');
 
   Future<void> takeRequestBack(String id) => _call('DELETE', '${ApiEndpoints.invitations(id)}/current');
 

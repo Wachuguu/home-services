@@ -33,6 +33,8 @@ class Job {
 
   /// What this person can do now. The server decides, so the app never guesses from the status.
   final Set<String> steps;
+  final String serviceId;
+  final List<String> photos;
 
   Job.fromJson(Map<String, dynamic> json)
       : id = json['id'],
@@ -57,6 +59,8 @@ class Job {
         answers = [for (final a in json['answers'] ?? []) (question: a['question'] as String, answer: a['answer'] as String)],
         questions = [for (final q in json['questions'] ?? []) JobQuestion.fromJson(q)],
         canAsk = [for (final q in json['canAsk'] ?? []) JobQuestion.fromJson(q)],
+        serviceId = '${json['serviceId'] ?? ''}',
+        photos = List<String>.from(json['photos'] ?? []),
         steps = {...List<String>.from(json['steps'] ?? [])};
 
   /// For example "House cleaning, 1 bedroom" or "Cleaning help, 4 hours".

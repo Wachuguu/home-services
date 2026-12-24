@@ -1,77 +1,61 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-/// Turns the colours and the font into one look for buttons, fields and text.
-class AppTheme {
-  static ThemeData get darkTheme {
+/// The Zeidi look for everything Flutter draws itself: text, dialogs, calendars and fields.
+abstract class AppTheme {
+  static ThemeData get light {
+    OutlineInputBorder line(Color color, [double width = 1.5]) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: color, width: width));
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
       fontFamily: 'Plus Jakarta Sans',
-      scaffoldBackgroundColor: AppColors.backgroundPrimary,
-      cardColor: AppColors.backgroundSurface,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primaryBlue,
-        brightness: Brightness.dark,
-        background: AppColors.backgroundPrimary,
-        surface: AppColors.backgroundSurface,
-        error: AppColors.error,
+      scaffoldBackgroundColor: AppColors.page,
+      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.teal).copyWith(
+        primary: AppColors.teal,
+        onPrimary: Colors.white,
+        surface: AppColors.card,
+        onSurface: AppColors.ink,
+        error: AppColors.problem,
+        secondaryContainer: AppColors.soft,
+        onSecondaryContainer: AppColors.ink,
       ),
       textTheme: const TextTheme(
-        headlineMedium: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-        headlineSmall: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-        titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-        bodyLarge: TextStyle(fontSize: 16, color: AppColors.textPrimary),
-        bodyMedium: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.primaryBlue),
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.backgroundSurface,
-        elevation: 4,
-        shadowColor: Colors.black.withOpacity(0.3),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+        bodyLarge: TextStyle(fontSize: 17, height: 1.4),
+        bodyMedium: TextStyle(fontSize: 16, height: 1.4),
+        bodySmall: TextStyle(fontSize: 14, height: 1.4),
+      ).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.teal,
+          minimumSize: const Size(48, 48),
+          textStyle: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 16, fontWeight: FontWeight.w700),
         ),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: AppColors.textPrimary),
-      ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.backgroundSurface,
-        selectedItemColor: AppColors.primaryBlueLight,
-        unselectedItemColor: AppColors.textMuted,
-        elevation: 8,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.backgroundElevated,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderSubtle),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderSubtle),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryBlue),
-        ),
-        labelStyle: const TextStyle(color: AppColors.textSecondary),
-        hintStyle: const TextStyle(color: AppColors.textMuted),
+        fillColor: AppColors.card,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        hintStyle: const TextStyle(color: AppColors.inkSoft),
+        helperStyle: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
+        errorStyle: const TextStyle(color: AppColors.problem, fontSize: 14),
+        errorMaxLines: 4,
+        helperMaxLines: 3,
+        enabledBorder: line(AppColors.fieldBorder),
+        focusedBorder: line(AppColors.teal, 2),
+        errorBorder: line(AppColors.problem, 2),
+        focusedErrorBorder: line(AppColors.problem, 2),
       ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.all(16),
-          backgroundColor: Colors.transparent, // Replaced by gradient in custom widgets
-          shadowColor: Colors.transparent,
-        ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.ink,
+        contentTextStyle: TextStyle(fontFamily: 'Plus Jakarta Sans', color: Colors.white, fontSize: 16),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.card,
+        selectedItemColor: AppColors.teal,
+        unselectedItemColor: AppColors.inkSoft,
+        selectedLabelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: TextStyle(fontSize: 14),
+        type: BottomNavigationBarType.fixed,
       ),
     );
   }

@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../core/config/brand.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/utils/kenya_time.dart';
 import '../../../../core/utils/money.dart';
-import '../../../../shared/widgets/app_scaffold.dart';
-import '../../../../shared/widgets/try_again.dart';
-import '../../../../shared/widgets/gradient_app_bar.dart';
-import '../../../auth/presentation/widgets/auth_text_field.dart';
-import '../../../auth/presentation/widgets/gradient_button.dart';
+import '../../../../core/utils/validators.dart';
+import '../../../../shared/widgets/look.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../jobs/presentation/controllers/job_controller.dart';
 import '../../data/datasources/payment_remote_ds.dart';
-import '../widgets/mpesa_prompt_dialog.dart';
 
+/// Pay the agreed price by M-Pesa. A refusal is shown as a refusal: only a sent request says "Check your phone".
 class PaymentScreen extends ConsumerStatefulWidget {
   final String jobId;
   const PaymentScreen({super.key, required this.jobId});
@@ -24,127 +21,100 @@ class PaymentScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
-  late final _phoneController = TextEditingController(text: ref.read(authControllerProvider).value?.phoneNumber);
-  bool _isProcessing = false;
-
-  /// A refusal is shown as a refusal. Only a sent prompt says "Check your phone".
-  Future<void> _pay(int amount) async {
-    setState(() => _isProcessing = true);
-    try {
-      await ref.read(paymentRemoteDsProvider).askForPayment(widget.jobId, _phoneController.text.trim());
-      if (!mounted) return;
-      await showModalBottomSheet(
-        context: context,
-        isDismissible: false,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => MpesaPromptDialog(amount: amount),
-      );
-      ref.invalidate(jobProvider(widget.jobId));
-      if (mounted) context.pop();
-    } on ApiError catch (e) {
-      if (mounted) showMessage(context, e.fields.values.firstOrNull ?? e.message);
-    } finally {
-      if (mounted) setState(() => _isProcessing = false);
-    }
-  }
+  final _form = GlobalKey<FormState>();
+  late final _phone = TextEditingController(text: localPhone(ref.read(authControllerProvider).valueOrNull?.phoneNumber ?? ''));
+  bool _busy = false;
+  bool _sent = false;
+  String? _refused;
 
   @override
   void dispose() {
-    _phoneController.dispose();
+    _phone.dispose();
     super.dispose();
+  }
+
+  Future<void> _pay() async {
+    if (_busy || !formIsReady(_form)) return;
+    setState(() {
+      _busy = true;
+      _refused = null;
+    });
+    try {
+      await ref.read(paymentRemoteDsProvider).askForPayment(widget.jobId, Validators.kenyanPhone(_phone.text)!);
+      if (mounted) setState(() => _sent = true);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _refused = e.fields.values.firstOrNull ?? e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _lookAtJob() {
+    refreshJobs(ref, widget.jobId);
+    context.canPop() ? context.pop() : context.go('/jobs/${widget.jobId}');
   }
 
   @override
   Widget build(BuildContext context) {
-    final jobAsync = ref.watch(jobProvider(widget.jobId));
-
-    return AppScaffold(
-      appBar: const GradientAppBar(title: 'Payment'),
-      body: jobAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => TryAgain(error: e, onRetry: () => ref.invalidate(jobProvider(widget.jobId))),
-        data: (job) {
-          final amount = job.priceKes;
-          if (amount == null || !job.steps.contains('PAY')) {
-            return const Center(child: Text('There is nothing to pay for this job now.'));
-          }
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Job info summary
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.backgroundElevated,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.borderSubtle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(job.title,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 4),
-                      Text(kenyaTime(job.startsAt),
-                          style: const TextStyle(
-                              color: AppColors.textMuted, fontSize: 13)),
-                    ],
-                  ),
+    final state = ref.watch(jobProvider(widget.jobId));
+    final job = state.valueOrNull;
+    if (job == null) {
+      return Scaffold(body: ZWaiting(title: 'Pay', back: 'Back', error: state.error, onRetry: () => ref.invalidate(jobProvider(widget.jobId))));
+    }
+    if (_sent) {
+      return Scaffold(
+        body: ZPage(title: 'Check your phone', bottom: [
+          MainButton('Look at my booking', onPressed: _lookAtJob),
+        ], children: [
+          Text('Type your M-Pesa PIN in the message sent to ${_phone.text}. We’re waiting for M-Pesa to confirm.'),
+          const Panel('${Brand.name} will never ask you for your PIN.'),
+        ]),
+      );
+    }
+    final amount = job.priceKes;
+    if (amount == null || !job.steps.contains('PAY')) {
+      return const Scaffold(body: ZPage(title: 'Nothing to pay', back: 'Back', children: [Text('There is nothing to pay for this job now.')]));
+    }
+    final name = job.providerName?.split(' ').first ?? 'The provider';
+    return Scaffold(
+      body: Form(
+        key: _form,
+        child: ZPage(
+          light: true,
+          title: '$name said yes',
+          subtitle: 'Pay now to confirm ${kenyaTime(job.startsAt)}.',
+          back: 'Back',
+          bottom: [MainButton('Pay ${kes(amount)}', busy: _busy, onPressed: _pay)],
+          children: [
+            if (_refused != null)
+              ZCard(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 4, children: [
+                    const Small('Not paid', bad: true),
+                    Text(_refused!),
+                  ]),
                 ),
-                const SizedBox(height: 24),
-
-                // Amount card
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppColors.backgroundSurface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: AppColors.mPesaGreen.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text('Total Amount',
-                          style: TextStyle(color: AppColors.textMuted)),
-                      const SizedBox(height: 8),
-                      Text(
-                        kes(amount),
-                        style: const TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                // Phone input
-                AuthTextField(
-                  controller: _phoneController,
-                  label: 'M-Pesa Number',
-                  hint: '254...',
-                  prefixIcon: Icons.phone,
-                  keyboardType: TextInputType.phone,
-                ),
-                const SizedBox(height: 32),
-
-                // Pay button
-                GradientButton(
-                  text: 'Pay ${kes(amount)}',
-                  gradient: const LinearGradient(
-                      colors: [AppColors.mPesaGreen, Color(0xFF007A3B)]),
-                  isLoading: _isProcessing,
-                  onPressed: () => _pay(amount),
-                ),
-              ],
+              ),
+            ZCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+                _line(job.title, kes(amount)),
+                _line('Extra fees', 'None'),
+                const Divider(),
+                Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  const Text('You pay', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(kes(amount), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                ]),
+              ]),
             ),
-          );
-        },
+            ZField('M-Pesa number', controller: _phone, keyboard: TextInputType.phone, validator: Validators.validatePhone),
+            Panel('${Brand.name} holds it. $name is paid after you say the job is done.', title: 'Your money is safe.'),
+            const Small('Refunds and problem reports only cover jobs paid in the app. We do not insure damage.'),
+          ],
+        ),
       ),
     );
   }
+
+  static Widget _line(String name, String value) => Row(children: [Expanded(child: Text(name)), Text(value)]);
 }

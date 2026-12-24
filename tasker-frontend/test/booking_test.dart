@@ -22,6 +22,7 @@ void main() {
     app.read(routerProvider).push('/jobs/j1/providers');
     await wait(tester);
     expect(find.text('KES 2,500'), findsOneWidget);
+    expect(find.textContaining('KES 2,500 in total', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Ask Mary'));
     await wait(tester);
     expect(server.to('jobs/j1/invitations').single.data, {'providerId': 'p1', 'shownPrice': 2500});
@@ -72,7 +73,7 @@ void main() {
     final app = await openApp(tester, server);
     app.read(routerProvider).push('/payment/j1');
     await wait(tester);
-    expect(find.widgetWithText(TextFormField, '+254711000001'), findsOneWidget, reason: 'their own number');
+    expect(find.widgetWithText(TextFormField, '0711 000 001'), findsOneWidget, reason: 'their own number');
     await tester.tap(find.text('Pay KES 2,500'));
     await wait(tester);
     expect(find.text('Check your phone'), findsNothing);
@@ -89,10 +90,10 @@ void main() {
         'steps': ['ACCEPT', 'DECLINE', 'ASK_QUESTION']};
     await openApp(tester, server);
     expect(find.text('24'), findsNothing, reason: 'no sample numbers');
-    await tester.tap(find.text('House cleaning, 1 bedroom'));
+    await tester.tap(find.text('See the request'));
     await wait(tester);
-    expect(find.textContaining('You get KES 2,250'), findsOneWidget);
-    await tester.tap(find.text('Accept'));
+    expect(find.textContaining('Zeidi keeps KES 250'), findsOneWidget);
+    await tester.tap(find.text('Accept for KES 2,250'));
     await wait(tester);
     expect(server.to('jobs/j1/accept'), hasLength(1));
   });

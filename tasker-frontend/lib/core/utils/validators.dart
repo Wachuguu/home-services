@@ -26,3 +26,11 @@ class Validators {
     return null;
   }
 }
+
+/// "0712 345 678", the way people in Kenya write it.
+String localPhone(String phone) {
+  final full = Validators.kenyanPhone(phone);
+  if (full == null) return phone;
+  final n = '0${full.substring(4)}';
+  return '${n.substring(0, 4)} ${n.substring(4, 7)} ${n.substring(7)}';
+}

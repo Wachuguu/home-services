@@ -13,9 +13,7 @@ class HomeServicesApp extends ConsumerWidget {
     final goRouter = ref.watch(routerProvider);
     return MaterialApp.router(
       title: Brand.name,
-      theme: AppTheme.darkTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.light,
       routerConfig: goRouter,
       debugShowCheckedModeBanner: false,
     );

@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/config/brand.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../shared/widgets/look.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../categories/domain/models/service_category.dart';
 import '../../../categories/presentation/controllers/category_controller.dart';
-import '../widgets/category_chip.dart';
-import '../../../categories/presentation/widgets/category_card.dart';
+import '../../../jobs/data/datasources/job_remote_ds.dart';
 import '../../../jobs/presentation/screens/job_list_screen.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
-import '../../../../shared/widgets/shimmer_loading_widget.dart';
 
-import '../../../../shared/widgets/dynamic_background.dart';
+final _areasProvider = FutureProvider((ref) => ref.read(jobRemoteDsProvider).areas());
 
-/// Where a client starts: services, own jobs and profile.
+/// Where a client starts: services, own jobs, help and "Me". Services and prices need no account.
 class ClientHomeScreen extends ConsumerStatefulWidget {
   const ClientHomeScreen({super.key});
 
@@ -21,150 +23,100 @@ class ClientHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
-  int _currentIndex = 0;
+  static const _help = 2;
+  int _tab = 0;
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authControllerProvider);
-    final user = authState.value;
-    final categoriesAsync = ref.watch(categoryControllerProvider);
-
-    if (user == null) _currentIndex = 0;
-    final tabs = [
-      _buildHomeTab(user?.fullName ?? 'there', categoriesAsync, context),
-      const JobListScreen(),
-      const ProfileScreen(),
-    ];
-
+    final user = ref.watch(authControllerProvider).valueOrNull;
+    if (user == null && _tab != _help) _tab = 0;
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: DynamicBackground(
-        isHome: true,
-        child: tabs[_currentIndex],
-      ),
+      body: switch (_tab) { 1 => const JobListScreen(), _help => const _Help(), 3 => const ProfileScreen(), _ => _home() },
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (i) {
-          if (i > 0 && user == null) {
-            context.push('/login');
-          } else {
-            setState(() => _currentIndex = i);
-          }
-        },
+        currentIndex: _tab,
+        onTap: (tab) => user == null && tab != 0 && tab != _help ? context.push('/login') : setState(() => _tab = tab),
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.work), label: 'Jobs'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.list_alt), label: 'My jobs'),
+          BottomNavigationBarItem(icon: Icon(Icons.help_outline), label: 'Help'),
+          BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Me'),
         ],
       ),
     );
   }
 
-  Widget _buildHomeTab(String name, AsyncValue categoriesAsync, BuildContext context) {
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(categoryControllerProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.backgroundElevated,
-                  child: Text(name.isEmpty ? '' : name[0].toUpperCase(), style: const TextStyle(color: AppColors.primaryBlueLight)),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Hello, $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Row(
-                      children: [
-                        Icon(Icons.location_on, size: 14, color: AppColors.primaryBlueLight),
-                        SizedBox(width: 4),
-                        Text('Current Location', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-            const Text('What do you need help with?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            categoriesAsync.when(
-              data: (categories) => SizedBox(
-                height: 50,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: categories.length.clamp(0, 5),
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) => CategoryChip(
-                    category: categories[index],
-                    onTap: () => context.push('/jobs/create/${categories[index].id}'),
-                  ),
-                ),
+  Widget _home() {
+    final areas = ref.watch(_areasProvider).valueOrNull ?? const [];
+    return ZPage(
+      title: 'Need it done?',
+      top: areas.isEmpty
+          ? null
+          : Row(spacing: 8, children: [
+              const Icon(Icons.location_on_outlined, color: AppColors.green, size: 20),
+              Flexible(
+                child: Text(areas.map((area) => area.name).join(', '),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               ),
-              loading: () => SizedBox(
-                height: 50,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: 5,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) => const ShimmerLoadingWidget(width: 100, height: 50, borderRadius: 25),
-                ),
-              ),
-              error: (_, __) => const SizedBox(),
-            ),
-            const SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('All Services', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                TextButton(
-                  onPressed: () => context.push('/categories'),
-                  child: const Text('See All', style: TextStyle(color: AppColors.primaryBlueLight)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // We would map Grid view here
-            categoriesAsync.when(
-              data: (categories) => GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.85,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                ),
-                itemCount: categories.length.clamp(0, 4),
-                itemBuilder: (context, index) {
-                  return CategoryCard(category: categories[index]);
-                },
-              ),
-              loading: () => GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.85,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                ),
-                itemCount: 4,
-                itemBuilder: (context, index) {
-                  return const ShimmerLoadingWidget(width: double.infinity, height: double.infinity, borderRadius: 16);
-                },
-              ),
-              error: (_, __) => const SizedBox(),
-            ),
-          ],
+            ]),
+      onRefresh: () => ref.refresh(categoryControllerProvider.future),
+      children: [
+        Semantics(
+          label: 'Search for a service',
+          child: TextField(
+            onChanged: (text) => setState(() => _search = text.trim().toLowerCase()),
+            decoration: const InputDecoration(hintText: 'Try “cleaning”', prefixIcon: Icon(Icons.search, color: AppColors.teal)),
+          ),
         ),
-      ),
+        const Section('What do you need?'),
+        ...ref.watch(categoryControllerProvider).when(
+              skipLoadingOnRefresh: true,
+              loading: () => const [Loading()],
+              error: (e, _) => [TryAgain(error: e, onRetry: () => ref.invalidate(categoryControllerProvider))],
+              data: (all) {
+                final found = [for (final s in all) if ('${s.name} ${s.description}'.toLowerCase().contains(_search)) s];
+                return [
+                  if (found.isEmpty) Text(all.isEmpty ? 'No services are open right now.' : 'We do not have that yet. Try another word.'),
+                  for (final service in found)
+                    LinkCard(service.name, '${_how(service)}\n${service.fromKes == null ? 'Nobody available today' : 'From ${kes(service.fromKes!)}'}',
+                        icon: ServiceCategory.getIconData(service.iconName), onTap: () => context.push('/jobs/create/${service.id}')),
+                ];
+              },
+            ),
+      ],
     );
   }
+
+  static String _how(ServiceCategory service) => switch (service.pricingType) {
+        'HOURLY' => 'Pay by the hour, 2 hours or more',
+        'QUOTE' => 'Visit first, then your price',
+        _ => 'Fixed price by home size',
+      };
+}
+
+/// Short answers from the approved rules (docs/DECISIONS.md). The support number is added before opening.
+class _Help extends StatelessWidget {
+  const _Help();
+
+  @override
+  Widget build(BuildContext context) => const ZPage(title: 'Help', children: [
+        Panel('Call 999 or 112.', title: 'In danger?'),
+        _Answer('When do I pay?', 'Only after the provider says yes. You see the full price before you ask anyone.'),
+        _Answer('Can I cancel?', 'Yes. Before you pay, it costs nothing.'),
+        _Answer('Who sees my address?', 'The provider sees only your area. Your estate, landmark and phone number stay hidden until you have paid.'),
+        _Answer('Will ${Brand.name} ask for my M-Pesa PIN?', 'Never. You type it only in the M-Pesa message on your own phone.'),
+      ]);
+}
+
+class _Answer extends StatelessWidget {
+  const _Answer(this.question, this.answer);
+  final String question, answer;
+
+  @override
+  Widget build(BuildContext context) => ZCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 4, children: [
+          Text(question, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(answer),
+        ]),
+      );
 }

@@ -40,6 +40,14 @@ class ApiEndpoints {
   static const String requests = 'me/requests';
   static const String availability = 'me/availability';
   static const String areas = 'areas';
+  static String photos(String jobId) => 'jobs/$jobId/photos';
+
+  static const String myPrices = 'me/prices';
+  static const String application = 'me/application';
+  static const String applicationFiles = 'me/application/files';
+
+  static const String adminProviders = 'admin/providers';
+  static const String adminSettings = 'admin/settings';
 
   static const String initiatePayment = 'payments/initiate';
 }

@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/router.dart';
@@ -16,33 +15,34 @@ void main() {
     final server = FakeServer()..offline = true;
     await openApp(tester, server);
 
-    expect(find.text('Hello, Amina'), findsOneWidget);
+    expect(find.text('Need it done?'), findsOneWidget);
     expect(await stored('refresh_token'), 'refresh-1');
   });
 
   testWidgets('bug 2: there is no fixed wait at the start', (tester) async {
     savedLogin();
     await openApp(tester, FakeServer());
-    expect(find.text('Hello, Amina'), findsOneWidget); // within 1.5 seconds
+    expect(find.text('Need it done?'), findsOneWidget); // within 1.5 seconds
   });
 
   testWidgets('bug 3: the screen follows login and logout', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final server = FakeServer();
     await openApp(tester, server);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '0711 000 001');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'password123');
-    await tester.tap(find.text('Log In'));
+    await goToLogin(tester);
+    await tester.enterText(field('Phone number'), '0711 000 001');
+    await tester.enterText(field('Password'), 'password123');
+    await tester.tap(find.text('Log in'));
     await wait(tester);
-    expect(find.text('Hello, Amina'), findsOneWidget);
+    expect(find.text('Need it done?'), findsOneWidget);
     expect(server.to('auth/login').single.data['phoneNumber'], '+254711000001');
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.text('Me'));
     await wait(tester);
     server.offline = true; // logging out must work without signal too
-    await tester.tap(find.text('Logout'));
+    await tester.tap(find.text('Log out'));
     await wait(tester);
-    expect(find.text('Log In'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
     expect(await stored('refresh_token'), isNull);
     expect(await stored('user'), isNull);
     expect(await stored('device_id'), isNotNull, reason: 'the next login is not from an unknown device');
@@ -57,13 +57,13 @@ void main() {
 
     server.sessionEnded = true;
     await fillBooking(tester);
-    expect(find.text('Log In'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '0711000001');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'password123');
-    await tester.tap(find.text('Log In'));
+    await tester.enterText(field('Phone number'), '0711000001');
+    await tester.enterText(field('Password'), 'password123');
+    await tester.tap(find.text('Log in'));
     await wait(tester);
-    expect(find.text('Log In'), findsNothing);
+    expect(find.text('Log in'), findsNothing);
     expect(find.text('Olekasasi'), findsOneWidget);
     expect(find.text('Blue gate'), findsOneWidget);
   });
@@ -91,7 +91,7 @@ void main() {
     final failed = app.read(dioClientProvider).get('me').then<Object>((r) => r, onError: (Object e) => e);
     await wait(tester);
     expect(await failed, isA<DioException>());
-    expect(find.text('Hello, Amina'), findsOneWidget);
+    expect(find.text('Need it done?'), findsOneWidget);
     expect(await stored('refresh_token'), isNotNull);
   });
 
@@ -103,62 +103,60 @@ void main() {
     await wait(tester);
     await fillBooking(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Code'), '000000');
-    await tester.tap(find.text('Continue'));
+    await tester.enterText(field('Code'), '000000');
+    await tester.tap(find.text('Continue to my booking'));
     await wait(tester);
     expect(find.text('That code is not right.'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Code'), '123456');
-    await tester.tap(find.text('Continue'));
+    await tester.enterText(field('Code'), '123456');
+    await tester.tap(find.text('Continue to my booking'));
     await wait(tester);
     expect(server.to('me/phone/code'), hasLength(1));
     expect(server.requests.lastWhere((r) => r.method == 'POST' && r.path == 'jobs').data['estate'], 'Olekasasi');
     expect(server.phoneVerified, isTrue);
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Continue to my booking'), findsNothing);
   });
 
   testWidgets('a suspicious login asks for the SMS code', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final server = FakeServer()..loginAnswer = {'next': 'SMS_CODE', 'challengeId': 'c1'};
     await openApp(tester, server);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Phone number'), '0711000001');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'password123');
-    await tester.tap(find.text('Log In'));
+    await goToLogin(tester);
+    await tester.enterText(field('Phone number'), '0711000001');
+    await tester.enterText(field('Password'), 'password123');
+    await tester.tap(find.text('Log in'));
     await wait(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Code'), '123456');
-    await tester.tap(find.text('Continue'));
+    await tester.enterText(field('Code'), '123456');
+    await tester.tap(find.text('Log in').last);
     await wait(tester);
     expect(server.to('auth/login/code').single.data['challengeId'], 'c1');
-    expect(find.text('Hello, Amina'), findsOneWidget);
+    expect(find.text('Need it done?'), findsOneWidget);
   });
 
   testWidgets('services can be seen without an account', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await openApp(tester, FakeServer());
-    await tester.tap(find.text('See services without an account'));
+    await tester.tap(find.text('Find someone'));
     await wait(tester);
     expect(find.text('House cleaning'), findsWidgets);
     await tester.tap(find.text('House cleaning').first);
     await wait(tester);
-    expect(find.text('Log In'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 
   testWidgets('signing up from a service goes on with that service', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await openApp(tester, FakeServer());
-    await tester.tap(find.text('See services without an account'));
+    await tester.tap(find.text('Find someone'));
     await wait(tester);
     await tester.tap(find.text('House cleaning').first);
     await wait(tester);
-    await tester.tap(find.text("Don't have an account? Register"));
+    await tester.tap(find.text('Make an account'));
     await wait(tester);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Amina');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Phone Number'), '0711000001');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'purple kettle roof');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Confirm Password'), 'purple kettle roof');
-    await tester.tap(find.byType(CheckboxListTile));
-    await wait(tester, steps: 5);
-    await tester.tap(find.text('Register'));
+    await tester.enterText(field('Your name'), 'Amina');
+    await tester.enterText(field('Phone number'), '0711000001');
+    await tester.enterText(field('Password'), 'purple kettle roof');
+    await tester.tap(find.text('Make my account'));
     await wait(tester);
-    expect(find.widgetWithText(TextFormField, 'Estate'), findsOneWidget);
+    expect(field('Estate'), findsOneWidget);
   });
 }
