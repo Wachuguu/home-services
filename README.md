@@ -8,10 +8,10 @@
 
 | | Client | Provider | Admin |
 |---|---|---|---|
-| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job, compare providers, ask one, answer questions, cancel | Sign up, log in, switch on or off, see requests, ask a ready-made question, accept, decline or step back | Nothing yet |
-| **On the server only** | | Apply with ID photos and referees, set prices | Login with an authenticator app, approve or suspend providers, change services, areas, price ranges and settings |
+| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, cancel | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
+| **On the server only** | | | Suspend a provider, change services, areas and price ranges |
 
-**Not built yet:** confirmed payments, the start code at the door, the visit itself, refunds, payouts, problems and reviews. The look is temporary: the new design is in `docs/design/`. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+**Not built yet:** confirmed payments, the start code at the door, the visit itself, refunds, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Built with
 

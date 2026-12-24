@@ -61,7 +61,7 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | Endpoint | Who |
 |---|---|
 | `POST me/phone/code`, `POST me/phone/verify` `{code}` | everyone, once |
-| `GET me`, `PATCH me`, `POST me/devices` | everyone |
+| `GET me` (also `phoneVerified`, and `approved` for a provider), `PATCH me`, `POST me/devices` | everyone |
 | `GET jobs` | own jobs |
 | `GET me/application`, `POST me/application` `{services, referees}`, `POST me/application/files` (`kind` = ID_FRONT, ID_BACK or SELFIE, and `file`) | provider |
 | `GET me/prices`, `PUT me/prices` | provider |

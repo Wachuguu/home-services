@@ -50,6 +50,10 @@ Example: a provider taps "Accept".
 
 `JobDeadlines` runs every minute and handles requests whose time is up. After a restart it finds what was missed.
 
+### Photos
+
+`CleanPhoto` draws every photo again before it is saved. That removes the place where it was taken and anything hidden in the file. Photos are stored encrypted, and `JobPhotos` decides who may open them.
+
 ### Rules a test enforces
 
 `ArchitectureTest` fails the build when:
@@ -73,6 +77,7 @@ Migrations are in `src/main/resources/db/migration`, and Flyway runs them at the
 | V5 | Provider applications and the admin record |
 | V6 | Sizes, questions, areas, prices, settings |
 | V7 | Booking: requests, answers, history |
+| V8 | Photos on a request |
 
 Some rules live in the database itself, so two people tapping at the same moment cannot break them: one open request per job, one open question per job, one price per size, and records that cannot be edited.
 
@@ -83,15 +88,15 @@ Some rules live in the database itself, so two people tapping at the same moment
 | Folder | What is in it |
 |---|---|
 | `app` | Pages and their addresses, colours, text styles |
-| `core` | The connection to the server, the login session, Kenyan time, money, the name and slogan (`config/brand.dart`) |
-| `features` | One folder per subject: `auth`, `home`, `categories`, `jobs`, `payment`, `profile` |
-| `shared` | Pieces used on many pages |
+| `core` | The connection to the server, the login session, photos, Kenyan time, money, the name and slogan (`config/brand.dart`) |
+| `features` | One folder per subject: `auth`, `home`, `categories`, `jobs`, `payment`, `profile`, `provider` (applying, prices), `admin` |
+| `shared` | Pieces used on many pages. `widgets/look.dart` holds the whole Zeidi look: page, buttons, fields, cards |
 
 - **State** uses Riverpod. A list is loaded by a provider such as `myJobsProvider`, and `refreshJobs` loads it again after a change.
 - **Login** renews itself in `auth_interceptor.dart`. If it cannot, the login page opens on top, so typed text is not lost.
 - **Buttons follow the server.** A job arrives with `steps`, for example `["PAY", "CANCEL"]`. The app shows those and never guesses from the status.
 - **Retries are safe.** A booking is sent with a key. Sending the same one again gives the first job back.
-- The current dark look is temporary. The new one is in [design/DESIGN.md](design/DESIGN.md).
+- **The look** follows [design/DESIGN.md](design/DESIGN.md). Build a page from `ZPage` and the other pieces in `look.dart`, so every page stays the same.
 
 ## Tests
 
