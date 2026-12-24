@@ -28,10 +28,14 @@ for _ in $(seq 60); do
 done
 
 port=${CHECK_PORT:-18080}
-DB_HOST=127.0.0.1 DB_PORT=$dbport DB_NAME=check DB_USER=postgres DB_PASSWORD=check \
-JWT_SECRET=$(head -c 48 /dev/urandom | base64 | tr -d '\n') \
-SPRING_PROFILES_ACTIVE=prod PORT=$port \
-  java -Xmx384m -jar "$jar" >"$log" 2>&1 &
+secret() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+start() {
+  env SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$dbport/check" SPRING_DATASOURCE_USERNAME=postgres \
+    SPRING_DATASOURCE_PASSWORD=check JWT_SECRET="$(secret)" MPESA_CONSUMER_KEY="$(secret)" \
+    MPESA_CONSUMER_SECRET="$(secret)" MPESA_PASSKEY="$(secret)" MPESA_SHORTCODE=174379 \
+    MPESA_CALLBACK_BASE_URL=https://check.invalid PORT="$port" "$@"
+}
+start java -Xmx384m -jar "$jar" >"$log" 2>&1 &
 server=$!
 
 for _ in $(seq 90); do

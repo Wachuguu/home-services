@@ -1,0 +1,69 @@
+package com.tasker.config;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.env.MockEnvironment;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** SYS-05: missing or known secrets stop the server, and only the M-Pesa sandbox is accepted. */
+class SecretsCheckTest {
+
+    private final MockEnvironment settings = new MockEnvironment()
+            .withProperty("app.jwt.secret", "k3Jq9vTz7mXw2RbYc8LsNf5HdGp4Ea6U")
+            .withProperty("spring.datasource.password", "a-real-database-password")
+            .withProperty("mpesa.consumer-key", "ck-1")
+            .withProperty("mpesa.consumer-secret", "cs-1")
+            .withProperty("mpesa.passkey", "pk-1")
+            .withProperty("mpesa.shortcode", "174379")
+            .withProperty("mpesa.callback-base-url", "https://api.example.co.ke")
+            .withProperty("mpesa.base-url", "https://sandbox.safaricom.co.ke");
+
+    @Test
+    void startsWhenEverySecretIsSet() {
+        assertThatCode(this::check).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"app.jwt.secret", "mpesa.consumer-key", "mpesa.consumer-secret", "mpesa.passkey",
+            "mpesa.shortcode", "mpesa.callback-base-url", "spring.datasource.password"})
+    void refusesAMissingSecret(String name) {
+        settings.setProperty(name, "");
+        assertThatThrownBy(this::check).hasMessageContaining(name);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "app.jwt.secret, defaultDevSecretKeyThatIsAtLeast256BitsLong12345",
+            "app.jwt.secret, development-only-not-a-secret-0123456789",
+            "mpesa.consumer-key, sandbox_key",
+            "mpesa.passkey, sandbox_passkey",
+            "mpesa.callback-base-url, https://your-domain.com",
+            "spring.datasource.password, postgres"})
+    void refusesAValueThatIsInTheRepository(String name, String value) {
+        settings.setProperty(name, value);
+        assertThatThrownBy(this::check).hasMessageContaining(name).hasMessageNotContaining(value);
+    }
+
+    @Test
+    void refusesAShortLoginSecretEvenInDevelopment() {
+        settings.setActiveProfiles("dev");
+        settings.setProperty("app.jwt.secret", "short");
+        assertThatThrownBy(this::check).hasMessageContaining("app.jwt.secret");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://api.safaricom.co.ke", "https://sandbox.safaricom.co.ke.evil.example", ""})
+    void refusesAnythingButTheSandboxEvenInDevelopment(String address) {
+        settings.setActiveProfiles("dev");
+        settings.setProperty("mpesa.base-url", address);
+        assertThatThrownBy(this::check).hasMessageContaining("mpesa.base-url");
+    }
+
+    private void check() {
+        new SecretsCheck(settings).afterPropertiesSet();
+    }
+}

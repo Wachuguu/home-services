@@ -140,6 +140,17 @@
         <finalName>app</finalName>
         <plugins>
             <plugin>
+                <!-- Development settings and test accounts never go into the finished server. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>application-dev.yml</exclude>
+                        <exclude>db/dev/**</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
