@@ -36,7 +36,15 @@ class Job {
   final String serviceId;
   final List<String> photos;
 
-  Job.fromJson(Map<String, dynamic> json)
+  final Visit? visit;
+
+  /// The answer of the server, to keep for a moment without signal.
+  final Map<String, dynamic> raw;
+
+  /// Set when there was no connection, and this is what we knew at that time. Then nothing can be done.
+  final DateTime? savedAt;
+
+  Job.fromJson(Map<String, dynamic> json, {this.savedAt})
       : id = json['id'],
         status = json['status'],
         service = json['service'] ?? '',
@@ -61,7 +69,9 @@ class Job {
         canAsk = [for (final q in json['canAsk'] ?? []) JobQuestion.fromJson(q)],
         serviceId = '${json['serviceId'] ?? ''}',
         photos = List<String>.from(json['photos'] ?? []),
-        steps = {...List<String>.from(json['steps'] ?? [])};
+        raw = json,
+        visit = json['visit'] == null ? null : Visit.fromJson(json['visit']),
+        steps = savedAt != null ? const {} : {...List<String>.from(json['steps'] ?? [])};
 
   /// For example "House cleaning, 1 bedroom" or "Cleaning help, 4 hours".
   String get title => [service, if (size != null) size, if (hours != null) '$hours hours'].join(', ');
@@ -70,7 +80,46 @@ class Job {
   bool get mayHaveContact =>
       const {'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION', 'DISPUTED'}.contains(status);
 
+  /// The provider is expected, so the client has a start code.
+  bool get hasCode => clientName != null && (status == 'BOOKED' || status == 'ON_THE_WAY');
+
+  /// First name only, for sentences.
+  String get providerFirstName => (providerName ?? askedName)?.split(' ').first ?? 'The provider';
+
   static DateTime? _time(Object? text) => text == null ? null : DateTime.parse(text as String);
+}
+
+/// The planned or latest visit of a paid job.
+class Visit {
+  final DateTime setOffFrom;
+  final DateTime? setOffAt;
+  final DateTime? arrivedAt;
+
+  /// Too many wrong codes. Our team must make a new one.
+  final bool codeLocked;
+
+  /// The phone gave no location at the door, so a photo of the work area helps the provider later.
+  final bool needsPhoto;
+
+  Visit.fromJson(Map<String, dynamic> json)
+      : setOffFrom = DateTime.parse(json['setOffFrom']),
+        setOffAt = Job._time(json['setOffAt']),
+        arrivedAt = Job._time(json['arrivedAt']),
+        codeLocked = json['codeLocked'] ?? false,
+        needsPhoto = json['needsPhoto'] ?? false;
+}
+
+/// What cancelling costs right now.
+class CancelCost {
+  final int refundKes, feeKes;
+
+  /// Our team looks at the fee first. The refund goes back at once.
+  final bool adminDecides;
+
+  CancelCost.fromJson(Map<String, dynamic> json)
+      : refundKes = json['refundKes'],
+        feeKes = json['feeKes'],
+        adminDecides = json['adminDecides'];
 }
 
 /// A ready-made question. [answer] is empty while the client has not answered.

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasker_frontend/app/app.dart';
+import 'package:tasker_frontend/core/location/location.dart';
 import 'package:tasker_frontend/core/network/dio_client.dart';
 import 'package:tasker_frontend/core/photos/photos.dart';
 
@@ -46,6 +47,13 @@ class FakeServer implements HttpClientAdapter {
   List<Map<String, dynamic>> payments = [];
   List<Map<String, dynamic>> refunds = [];
   Map<String, dynamic>? contact;
+
+  /// The start code of the job, and what the phone says about where it is.
+  String? code;
+  Map<String, dynamic>? place;
+  int _wrongCodes = 0;
+  Map<String, dynamic>? cancelCost;
+  Map<String, dynamic>? cancelRefusal;
   List<Map<String, dynamic>> providers = [
     {'providerId': 'p1', 'name': 'Mary', 'rating': 4.8, 'reviews': 12, 'distanceKm': 2, 'priceKes': 2500}
   ];
@@ -139,6 +147,26 @@ class FakeServer implements HttpClientAdapter {
         return _json(202, payments.first);
       case ('GET', 'jobs/j1/refunds'):
         return _json(200, refunds);
+      case ('GET', 'jobs/j1/code'):
+        return code == null ? _json(409, {'code': 'NO_CODE', 'message': 'No code.'}) : _json(200, {'code': code!});
+      case ('GET', 'jobs/j1/cancel-preview'):
+        return _json(200, cancelCost!);
+      case ('POST', 'jobs/j1/cancel'):
+        return cancelRefusal != null ? _json(409, cancelRefusal!) : _json(200, job!);
+      case ('POST', 'jobs/j1/arrive'):
+        if (options.data['code'] != code) {
+          _wrongCodes++;
+          final message = 'That code is not right. You have ${5 - _wrongCodes} tries left. Ask the client to read it again.';
+          return _json(400, {'code': 'INVALID_INPUT', 'message': message, 'fields': {'code': message}});
+        }
+        if (options.data['location'] == null && options.data['withoutLocation'] != true) {
+          return _json(409, {'code': 'LOCATION_MISSING', 'message': 'We could not see where you are. Turn on location and try again.'});
+        }
+        return _json(200, job!);
+      case ('POST', 'jobs/j1/set-off'):
+        return _json(200, job!);
+      case ('POST', 'jobs/j1/work-area-photos'):
+        return _json(201, {'id': 'w1'});
       case ('GET', 'jobs/j1/contact'):
         return contact == null ? _json(409, {'code': 'CONTACT_CLOSED', 'message': 'Closed.'}) : _json(200, contact!);
       case ('GET', 'me/prices'):
@@ -223,6 +251,7 @@ Future<ProviderContainer> openApp(WidgetTester tester, FakeServer server, {Size 
   final container = ProviderContainer(overrides: [
     httpAdapterProvider.overrideWithValue(server),
     photoPickerProvider.overrideWithValue((_) async => onePixel),
+    placeFinderProvider.overrideWithValue(() async => server.place == null ? null : Place.fromJson(server.place!)),
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const HomeServicesApp()));

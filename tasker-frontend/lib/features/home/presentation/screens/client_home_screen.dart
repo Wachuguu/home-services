@@ -8,6 +8,7 @@ import '../../../../shared/widgets/look.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../categories/domain/models/service_category.dart';
 import '../../../categories/presentation/controllers/category_controller.dart';
+import '../../../jobs/presentation/controllers/job_controller.dart';
 import '../../../jobs/data/datasources/job_remote_ds.dart';
 import '../../../jobs/presentation/screens/job_list_screen.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
@@ -31,6 +32,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).valueOrNull;
     if (user == null && _tab != _help) _tab = 0;
+    if (user != null) ref.watch(myJobsProvider.select((_) => null)); // loaded now, so the start code also opens without signal
     return Scaffold(
       body: switch (_tab) { 1 => const JobListScreen(), _help => const _Help(), 3 => const ProfileScreen(), _ => _home() },
       bottomNavigationBar: BottomNavigationBar(
@@ -102,7 +104,7 @@ class _Help extends StatelessWidget {
   Widget build(BuildContext context) => const ZPage(title: 'Help', children: [
         Panel('Call 999 or 112.', title: 'In danger?'),
         _Answer('When do I pay?', 'Only after the provider says yes. You see the full price before you ask anyone.'),
-        _Answer('Can I cancel?', 'Yes. Before you pay, it costs nothing.'),
+        _Answer('Can I cancel?', 'Yes. It costs nothing until the provider has set off. After that, the provider gets KES 300 or 30% of the price for the trip, whichever is lower, or the call-out fee. You see the exact amount first.'),
         _Answer('Who sees my address?', 'The provider sees only your area. Your estate, landmark and phone number stay hidden until you have paid.'),
         _Answer('Will ${Brand.name} ask for my M-Pesa PIN?', 'Never. You type it only in the M-Pesa message on your own phone.'),
       ]);

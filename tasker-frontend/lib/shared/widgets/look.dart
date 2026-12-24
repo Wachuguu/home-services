@@ -339,8 +339,11 @@ class InfoCard extends StatelessWidget {
 
 /// The most important number of a screen.
 class BigNumber extends StatelessWidget {
-  const BigNumber({super.key, required this.name, required this.value, required this.text});
+  const BigNumber({super.key, required this.name, required this.value, required this.text, this.spaced = false});
   final String name, value, text;
+
+  /// Digits apart, to read a code aloud.
+  final bool spaced;
 
   @override
   Widget build(BuildContext context) => ZCard(
@@ -349,7 +352,9 @@ class BigNumber extends StatelessWidget {
           width: double.infinity,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name),
-            Text(value, style: const TextStyle(fontSize: 32, height: 1.25, fontWeight: FontWeight.w800)),
+            Text(value,
+                semanticsLabel: spaced ? value.split('').join(' ') : null,
+                style: TextStyle(fontSize: spaced ? 44 : 32, height: 1.25, fontWeight: FontWeight.w800, letterSpacing: spaced ? 6 : null)),
             Small(text),
           ]),
         ),

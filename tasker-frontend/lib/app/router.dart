@@ -12,6 +12,7 @@ import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/home/presentation/screens/client_home_screen.dart';
 import '../features/home/presentation/screens/provider_home_screen.dart';
+import '../features/jobs/presentation/screens/at_the_door_screen.dart';
 import '../features/jobs/presentation/screens/create_job_screen.dart';
 import '../features/jobs/presentation/screens/job_detail_screen.dart';
 import '../features/jobs/presentation/screens/job_list_screen.dart';
@@ -106,6 +107,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/:jobId',
         builder: (context, state) => JobDetailScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/arrive',
+        builder: (context, state) => AtTheDoorScreen(jobId: state.pathParameters['jobId']!),
       ),
       GoRoute(
         path: '/jobs',

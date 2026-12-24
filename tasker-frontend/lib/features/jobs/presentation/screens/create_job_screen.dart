@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/location/location.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/photos/photos.dart';
 import '../../../../core/utils/validators.dart';
@@ -70,21 +70,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   }
 
   Future<void> _findPlace() async {
-    try {
-      var allowed = await Geolocator.checkPermission();
-      if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
-      if (allowed != LocationPermission.always && allowed != LocationPermission.whileInUse) throw 'not allowed';
-      final place = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)));
-      if (!mounted || _hasPlace != null) return; // an area was chosen in the meantime
-      setState(() {
-        _latitude = place.latitude;
-        _longitude = place.longitude;
-        _hasPlace = true;
-      });
-    } catch (_) {
-      if (mounted && _hasPlace == null) await _useArea();
-    }
+    final place = await ref.read(placeFinderProvider)();
+    if (!mounted || _hasPlace != null) return; // an area was chosen in the meantime
+    if (place == null) return _useArea();
+    setState(() {
+      _latitude = place.latitude;
+      _longitude = place.longitude;
+      _hasPlace = true;
+    });
   }
 
   /// Without a location, or when booking for another place, the client picks an area we serve.

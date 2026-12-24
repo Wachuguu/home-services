@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/brand.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/location/location.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/photos/photos.dart';
 import '../../../../core/utils/kenya_time.dart';
@@ -19,6 +19,8 @@ import '../../data/datasources/job_remote_ds.dart';
 import '../../domain/models/job.dart';
 import '../controllers/job_controller.dart';
 import '../widgets/booking_parts.dart';
+import '../widgets/call.dart';
+import '../widgets/old_news.dart';
 
 /// One job, for the client and for the provider. The buttons follow [Job.steps] from the server.
 class JobDetailScreen extends ConsumerStatefulWidget {
@@ -39,7 +41,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     // While someone is waiting for the other side, look every 20 seconds.
     _refresh = Timer.periodic(const Duration(seconds: 20), (_) {
       final status = ref.read(jobProvider(widget.jobId)).valueOrNull?.status;
-      if (status == 'REQUESTED' || status == 'ACCEPTED') ref.invalidate(jobProvider(widget.jobId));
+      if (const {'REQUESTED', 'ACCEPTED', 'BOOKED', 'ON_THE_WAY'}.contains(status)) ref.invalidate(jobProvider(widget.jobId));
     });
   }
 
@@ -80,7 +82,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     final asked = job.steps.contains('ACCEPT');
     final open = job.questions.where((q) => q.answer == null).toList();
     final isClient = job.clientName != null;
-    final contact = job.mayHaveContact ? ref.watch(contactProvider(id)).valueOrNull : null;
+    final code = job.hasCode ? ref.watch(startCodeProvider(id)).valueOrNull : null;
+    final contact = job.savedAt == null && job.mayHaveContact ? ref.watch(contactProvider(id)).valueOrNull : null;
+    // The provider has something more important to do than calling.
+    final atTheDoor = job.steps.contains('SET_OFF') || job.status == 'ON_THE_WAY' && job.steps.contains('ARRIVE');
     final refunds = isClient ? ref.watch(refundsProvider(id)).valueOrNull ?? const <Refund>[] : const <Refund>[];
     return ZPage(
       title: title,
@@ -88,8 +93,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       back: 'Back',
       onRefresh: () => ref.refresh(jobProvider(id).future),
       bottom: [
+        if (job.steps.contains('SET_OFF')) MainButton('I’m on my way', busy: _busy, onPressed: () => _setOff(job)),
+        if (atTheDoor && !job.steps.contains('SET_OFF')) MainButton('I’m at the door', onPressed: () => context.push('/jobs/$id/arrive')),
         if (contact != null)
-          MainButton('Call ${contact.name.split(' ').first}', onPressed: () => _openOutside(Uri(scheme: 'tel', path: contact.phone))),
+          atTheDoor
+              ? SideButton('Call ${contact.name.split(' ').first}', onPressed: () => call(context, contact.phone))
+              : MainButton('Call ${contact.name.split(' ').first}', onPressed: () => call(context, contact.phone)),
         if (asked) ...[
           const Small('You see the address and phone number after the client pays.'),
           MainButton('Accept${job.youGetKes == null ? '' : ' for ${kes(job.youGetKes!)}'}',
@@ -101,13 +110,25 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           SideButton('I can’t do this one', onPressed: _busy ? null : () => _do((jobs) => jobs.act(id, 'decline'), leave: true)),
         if (job.steps.contains('WITHDRAW_REQUEST'))
           SideButton('Ask someone else', onPressed: _busy ? null : () => _do((jobs) => jobs.takeRequestBack(id))),
-        // Leaving a paid job comes with refunds, which are not built yet.
-        if (job.steps.contains('WITHDRAW') && job.status == 'ACCEPTED')
+        if (job.steps.contains('WITHDRAW'))
           QuietButton('I can no longer come', danger: true, onPressed: _busy ? null : () => _leave(job)),
-        if (job.steps.contains('CANCEL') && (job.status == 'REQUESTED' || job.status == 'ACCEPTED'))
+        if (job.steps.contains('CANCEL'))
           QuietButton('Cancel this job', danger: true, onPressed: _busy ? null : () => _cancel(job)),
       ],
       children: [
+        if (job.savedAt case final at?) OldNews(at),
+        if (code != null)
+          BigNumber(name: 'Your start code', value: code, text: 'Give it only when ${job.providerFirstName} is at your door.', spaced: true),
+        if (!isClient && job.status == 'BOOKED' && !job.steps.contains('SET_OFF') && job.visit != null && job.savedAt == null)
+          Panel(kenyaTime(job.visit!.setOffFrom), title: 'You can set off from:'),
+        if (job.visit?.needsPhoto ?? false)
+          ZCard(
+            strong: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+              const Text('We could not see your location at the door. One photo of the work area shows that you came. No people on it.'),
+              SideButton('Add a photo of the work area', onPressed: _busy ? null : () => _addWorkArea(job)),
+            ]),
+          ),
         for (final refund in refunds) Panel(_refundText(refund), title: 'Your refund:'),
         // For the client: what the provider wants to know comes first.
         if (job.steps.contains('ANSWER_QUESTION'))
@@ -123,7 +144,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           InfoCard([(isClient ? 'Provider' : 'Client', contact.name), ('Phone', localPhone(contact.phone))]),
           if (!isClient && contact.latitude != null)
             SideButton('Show the place on a map',
-                onPressed: () => _openOutside(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${contact.latitude},${contact.longitude}'}))),
+                onPressed: () => openOutside(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${contact.latitude},${contact.longitude}'}))),
         ],
         InfoCard([
           if (!asked) ('Job', job.title),
@@ -150,10 +171,11 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     );
   }
 
-  /// The phone's own dialler or map.
-  Future<void> _openOutside(Uri address) async {
-    final opened = await launchUrl(address, mode: LaunchMode.externalApplication).catchError((_) => false);
-    if (!opened && mounted) showMessage(context, 'This device cannot open it. The number is shown on this page.');
+  Future<void> _setOff(Job job) => _do((jobs) async => jobs.setOff(job.id, await ref.read(placeFinderProvider)()));
+
+  Future<void> _addWorkArea(Job job) async {
+    final photo = await askForPhoto(context, ref);
+    if (photo != null) await _do((jobs) => jobs.addWorkAreaPhoto(job.id, photo));
   }
 
   static String _refundText(Refund refund) {
@@ -200,6 +222,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           ),
         'ACCEPTED' => ('You accepted', 'We tell you as soon as the client has paid. Please do not go before that.'),
         'BOOKED' => (job.clientName != null ? 'You’re booked' : 'Booked and paid', kenyaTime(job.startsAt)),
+        'ON_THE_WAY' when job.clientName != null => ('${job.providerFirstName} is on the way', 'Booked for ${kenyaTime(job.startsAt)}'),
+        'ON_THE_WAY' => ('You are on the way', 'The client knows. Booked for ${kenyaTime(job.startsAt)}'),
+        'IN_PROGRESS' || 'INSPECTING' when job.visit?.arrivedAt != null => (
+            job.clientName != null ? '${job.providerFirstName} has arrived' : 'You have started',
+            'Started ${kenyaTime(job.visit!.arrivedAt!)}'
+          ),
         'CANCELLED' => ('Cancelled', 'Nothing more will happen with this job.'),
         _ => (job.title, null),
       };
@@ -219,15 +247,57 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
   Future<void> _leave(Job job) async {
     if (await areYouSure(context,
-        title: 'You cannot come?', text: 'We tell the client, who then chooses someone else.', yes: 'I cannot come', no: 'Keep this job')) {
+        title: 'You cannot come?', text: job.status == 'ACCEPTED'
+            ? 'We tell the client, who then chooses someone else.'
+            : 'We tell the client, who gets all the money back and can choose someone else. You are not paid.', yes: 'I cannot come', no: 'Keep this job')) {
       await _do((jobs) => jobs.act(job.id, 'withdraw'), leave: true);
     }
   }
 
   Future<void> _cancel(Job job) async {
+    if (job.status != 'REQUESTED' && job.status != 'ACCEPTED') return _cancelPaid(job);
     if (await areYouSure(context,
         title: 'Cancel this job?', text: 'You have not paid, so it costs nothing.', yes: 'Cancel this job', no: 'Keep my booking')) {
-      await _do((jobs) => jobs.act(job.id, 'cancel'));
+      await _do((jobs) => jobs.cancel(job.id));
+    }
+  }
+
+  /// The exact amounts first. If the provider sets off in the meantime, the new amounts are shown before anything happens.
+  Future<void> _cancelPaid(Job job) async {
+    final jobs = ref.read(jobRemoteDsProvider);
+    final name = job.providerFirstName;
+    setState(() => _busy = true);
+    try {
+      while (true) {
+        final cost = await jobs.cancelCost(job.id);
+        if (!mounted) return;
+        final back = 'You get ${kes(cost.refundKes)} back to M-Pesa.';
+        final sure = await areYouSure(context,
+            title: 'Cancel this job?',
+            text: cost.feeKes == 0
+                ? back
+                : cost.adminDecides
+                    ? '$name has set off. $back Our team decides who gets the other ${kes(cost.feeKes)}.'
+                    : '$name has already set off, so ${kes(cost.feeKes)} goes to $name for the trip. ${cost.refundKes == 0 ? 'You get nothing back.' : back}',
+            yes: cost.feeKes == 0 ? 'Cancel this job' : cost.adminDecides ? 'Cancel and let the team decide' : 'Cancel and pay ${kes(cost.feeKes)}',
+            no: 'Keep my booking');
+        if (!sure) return;
+        try {
+          await jobs.cancel(job.id, shownRefund: cost.refundKes);
+          return;
+        } on ApiError catch (e) {
+          if (e.code != 'REFUND_CHANGED') rethrow;
+          if (mounted) showMessage(context, e);
+        }
+      }
+    } on ApiError catch (e) {
+      if (mounted) showMessage(context, e);
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        refreshJobs(ref, job.id);
+        ref.invalidate(refundsProvider(job.id));
+      }
     }
   }
 }
@@ -239,7 +309,8 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = (job.providerName ?? job.askedName)?.split(' ').first ?? 'The provider';
+    final name = job.providerFirstName;
+    final visit = job.visit;
     final now = switch (job.status) {
       'REQUESTED' => 0,
       'ACCEPTED' => 1,
@@ -249,10 +320,11 @@ class _Progress extends StatelessWidget {
       'ON_THE_WAY' => 2,
       _ => 3,
     };
+    final times = {if (now == 2) 2: visit?.setOffAt, if (now > 2) 2: visit?.arrivedAt};
     final steps = [
       now > 0 ? '$name said yes' : '$name says yes',
       now > 1 ? 'You paid' : 'You pay',
-      '$name comes to you',
+      job.status == 'ON_THE_WAY' ? 'On the way' : now > 2 ? '$name came' : '$name comes to you',
       'The work',
       'You confirm it’s done'
     ];
@@ -274,6 +346,7 @@ class _Progress extends StatelessWidget {
               child: Text(step,
                   style: TextStyle(fontWeight: i == now ? FontWeight.w800 : FontWeight.w400, color: i <= now ? AppColors.ink : AppColors.inkSoft)),
             ),
+            if (times[i] case final time?) Small(kenyaTime(time)),
           ]),
         ),
     ]);

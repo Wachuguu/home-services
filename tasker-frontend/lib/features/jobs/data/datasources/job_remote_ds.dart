@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/location/location.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/photos/photos.dart';
@@ -45,8 +46,33 @@ class JobRemoteDs {
 
   Future<void> takeRequestBack(String id) => _call('DELETE', '${ApiEndpoints.invitations(id)}/current');
 
-  /// One of accept, decline, withdraw or cancel.
+  /// One of accept, decline or withdraw.
   Future<void> act(String id, String action) => _call('POST', ApiEndpoints.jobAction(id, action));
+
+  // ---- the visit
+
+  /// For the client only. Null when there is none (any more).
+  Future<String?> code(String id) async {
+    try {
+      return (await _call('GET', ApiEndpoints.code(id))).data['code'];
+    } on ApiError catch (e) {
+      if (e.code == 'NO_CODE') return null;
+      rethrow;
+    }
+  }
+
+  Future<void> setOff(String id, Place? place) => _call('POST', ApiEndpoints.jobAction(id, 'set-off'), body: {'location': place?.toJson()});
+
+  Future<void> arrive(String id, String code, Place? place, {required bool withoutLocation}) => _call('POST', ApiEndpoints.jobAction(id, 'arrive'),
+      body: {'code': code, 'location': place?.toJson(), 'withoutLocation': withoutLocation});
+
+  Future<void> addWorkAreaPhoto(String id, Uint8List photo) => sendPhoto(_dio, ApiEndpoints.workAreaPhotos(id), photo);
+
+  Future<CancelCost> cancelCost(String id) async => CancelCost.fromJson((await _call('GET', ApiEndpoints.jobAction(id, 'cancel-preview'))).data);
+
+  /// [shownRefund] is what the client saw. The server refuses if it changed.
+  Future<void> cancel(String id, {int? shownRefund}) => _call('POST', ApiEndpoints.jobAction(id, 'cancel'), body: {'shownRefund': shownRefund});
+
 
   Future<void> ask(String id, String questionId) =>
       _call('POST', ApiEndpoints.questions(id), body: {'questionId': int.parse(questionId)});

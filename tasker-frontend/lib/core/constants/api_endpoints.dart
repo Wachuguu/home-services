@@ -51,5 +51,7 @@ class ApiEndpoints {
 
   static String payments(String jobId) => 'jobs/$jobId/payments';
   static String refunds(String jobId) => 'jobs/$jobId/refunds';
+  static String code(String jobId) => 'jobs/$jobId/code';
+  static String workAreaPhotos(String jobId) => 'jobs/$jobId/work-area-photos';
   static String contact(String jobId) => 'jobs/$jobId/contact';
 }
