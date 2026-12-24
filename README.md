@@ -24,16 +24,12 @@ To run this project on your machine, you will need to run the Database, the Back
 ### 1. Start the Database
 The backend requires a PostgreSQL database with the PostGIS extension for spatial queries. The easiest way is via Docker:
 ```bash
-docker run --name tasker-db \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_DB=tasker_dev \
-  -p 5432:5432 \
-  -d postgis/postgis:16-3.4
+docker compose up -d --wait
 ```
+It listens on port **5433**, so it does not clash with a PostgreSQL already installed on your machine. To start again with an empty database (this deletes all local data): `docker compose down -v`, then the command above.
 
 ### 2. Run the Spring Boot Backend
-The backend uses Flyway to automatically create the tables and seed dummy users (e.g., `dan@example.com` / `password123`) when it starts up.
+The backend uses Flyway to automatically create the tables and seed dummy users (e.g., `dan@test.com` / `password123`) when it starts up.
 
 ```bash
 cd tasker-backend
@@ -60,14 +56,15 @@ Run the app:
 ```bash
 cd tasker-frontend
 flutter pub get
-flutter run
+flutter run -d linux   # a desktop window; or leave out '-d linux' to pick a phone
 ```
 
 ### 4. Test Accounts
 The database is pre-seeded with users centered around Ongata Rongai. All passwords are `password123`.
-* **Client**: `alice@example.com`
-* **Provider (Plumbing/Electrical)**: `dan@example.com`
-* **Provider (Cleaning)**: `eve@example.com`
+* **Client**: `client1@test.com`
+* **Provider (Plumbing/Electrical)**: `dan@test.com`
+* **Provider (Cleaning)**: `eve@test.com`
+* **Admin**: `admin@test.com` (there are no admin screens yet)
 
 ---
 

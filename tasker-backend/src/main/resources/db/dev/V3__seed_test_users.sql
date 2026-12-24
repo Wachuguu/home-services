@@ -1,21 +1,21 @@
 -- Seed 3 Clients
 INSERT INTO users (id, email, password_hash, full_name, phone_number, role, location, address, is_available) VALUES
-(uuid_generate_v4(), 'client1@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Alice Client', '0711111111', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7620, -1.3958), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'client2@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Bob Client', '0722222222', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7630, -1.3960), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'client3@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Charlie Client', '0733333333', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7610, -1.3950), 4326)::geography, 'Ongata Rongai, Kajiado', true);
+(uuid_generate_v4(), 'client1@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Alice Client', '0711111111', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7620, -1.3958), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'client2@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Bob Client', '0722222222', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7630, -1.3960), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'client3@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Charlie Client', '0733333333', 'CLIENT', ST_SetSRID(ST_MakePoint(36.7610, -1.3950), 4326)::geography, 'Ongata Rongai, Kajiado', true);
 
 -- Seed 6 Providers
 INSERT INTO users (id, email, password_hash, full_name, phone_number, role, location, address, is_available) VALUES
-(uuid_generate_v4(), 'dan@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Dan Provider', '0744444444', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7625, -1.3955), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'eve@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Eve Provider', '0755555555', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7640, -1.3970), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'frank@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Frank Provider', '0766666666', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7600, -1.3940), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'grace@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Grace Provider', '0777777777', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7650, -1.3980), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'hassan@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Hassan Provider', '0788888888', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7615, -1.3965), 4326)::geography, 'Ongata Rongai, Kajiado', true),
-(uuid_generate_v4(), 'irene@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Irene Provider', '0799999999', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7635, -1.3945), 4326)::geography, 'Ongata Rongai, Kajiado', false);
+(uuid_generate_v4(), 'dan@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Dan Provider', '0744444444', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7625, -1.3955), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'eve@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Eve Provider', '0755555555', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7640, -1.3970), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'frank@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Frank Provider', '0766666666', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7600, -1.3940), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'grace@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Grace Provider', '0777777777', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7650, -1.3980), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'hassan@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Hassan Provider', '0788888888', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7615, -1.3965), 4326)::geography, 'Ongata Rongai, Kajiado', true),
+(uuid_generate_v4(), 'irene@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Irene Provider', '0799999999', 'PROVIDER', ST_SetSRID(ST_MakePoint(36.7635, -1.3945), 4326)::geography, 'Ongata Rongai, Kajiado', false);
 
 -- Seed 1 Admin
 INSERT INTO users (id, email, password_hash, full_name, phone_number, role, location, address, is_available) VALUES
-(uuid_generate_v4(), 'admin@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Admin User', '0700000000', 'ADMIN', NULL, 'HQ', false);
+(uuid_generate_v4(), 'admin@test.com', '$2a$10$QfvcHDn08CLwyCcvALvAmOYx2iHcAw/1KmVDoryeKN/8/hPzlrCdq', 'Admin User', '0700000000', 'ADMIN', NULL, 'HQ', false);
 
 -- Link Providers to Skills
 -- Dan(Plumbing+Electrical)
