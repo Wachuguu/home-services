@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose a cleaner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B3B3C}a:hover{color:#072829}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F8F7; color: #1C2526; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; padding: 20px 20px 24px">
+<a href="Home.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; text-decoration: none; align-self: flex-start"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>Home</a>
+<h1 style="margin: 6px 0 16px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em">Who should clean?</h1>
+
+<div role="group" aria-label="Home size" style="display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 8px">
+<sc-for list="{{ sizes }}" as="s" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}" style="height: 48px; padding: 0; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 700; border: 1.5px solid {{ s.line }}; background: {{ s.bg }}; color: {{ s.ink }}">{{ s.label }}</button>
+</sc-for>
+</div>
+<button type="button" style="margin-top: 10px; height: 48px; border-radius: 8px; border: 1px solid #B9C4C1; background: #FFFFFF; font: inherit; font-size: 16px; color: #1C2526; display: flex; align-items: center; justify-content: space-between; padding: 0 14px"><span><strong>Sat 2 Jan</strong>, 9:00 am</span><span style="color: #0B3B3C; font-weight: 700">Change</span></button>
+
+<div role="radiogroup" aria-label="Cleaners" style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{ p.on }}" onClick="{{ p.pick }}" style="display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 10px; border: 2px solid {{ p.line }}; background: {{ p.bg }}; font: inherit; color: #1C2526; text-align: left">
+<span aria-hidden="true" style="width: 54px; height: 54px; border-radius: 50%; background: {{ p.tint }}; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none">{{ p.initials }}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 15px; line-height: 1.35"><strong style="font-size: 17px">{{ p.name }}</strong><span>{{ p.rating }}</span><span style="color: #4F5B5A">ID checked, {{ p.far }}</span></span>
+<strong style="font-size: 18px; white-space: nowrap">{{ p.price }}</strong>
+</button>
+</sc-for>
+</div>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 16px; line-height: 1.45"><strong>{{ total }} in total.</strong> You pay only after {{ first }} says yes. Cancel free until then.</p>
+<a href="Pay.dc.html" style="height: 56px; border-radius: 8px; background: #0B3B3C; color: #FFFFFF; font-size: 18px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">{{ askLabel }}</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { size: 2, who: 0 }; }
+renderVals() {
+const st = this.state;
+const kes = (n) => 'KES ' + String(n).replace(/(\d)(\d{3})$/, '$1,$2');
+const sizes = ['Bedsitter', '1 bed', '2 bed', '3 bed'].map((label, i) => {
+const on = st.size === i;
+return { label, on, bg: on ? '#0B3B3C' : '#FFFFFF', ink: on ? '#FFFFFF' : '#1C2526', line: on ? '#0B3B3C' : '#B9C4C1', pick: () => this.setState({ size: i }) };
+});
+const base = [
+{ name: 'Achieng O.', initials: 'AO', rating: '4.9 stars, 62 jobs', far: '1.2 km', tint: '#F9D7A6', p: [900, 1300, 1800, 2400] },
+{ name: 'Brian K.', initials: 'BK', rating: '4.8 stars, 31 jobs', far: '2.0 km', tint: '#C4DEDA', p: [800, 1200, 1600, 2200] },
+{ name: 'Mercy W.', initials: 'MW', rating: 'New, no ratings yet', far: '0.8 km', tint: '#E4DDEF', p: [700, 1100, 1500, 2000] }
+];
+const people = base.map((b, i) => {
+const on = st.who === i;
+return { ...b, on, price: kes(b.p[st.size]), bg: on ? '#EAF6F3' : '#FFFFFF', line: on ? '#0B3B3C' : '#D9E0DE', pick: () => this.setState({ who: i }) };
+});
+return { sizes, people, total: people[st.who].price, askLabel: 'Ask ' + base[st.who].name.split(' ')[0], first: base[st.who].name.split(' ')[0] };
+}
+}
+</script>
+</body>
+</html>

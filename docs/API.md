@@ -33,7 +33,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 | 503 | M-Pesa did not take the request. No payment started |
 
 ```json
-{"status": 409, "code": "REFUND_CHANGED", "detail": "The provider has set off.", "traceId": "a1b2", "fields": {}}
+{"code": "REFUND_CHANGED", "message": "James has set off, so the refund changed."}
 ```
 
 ## 2. Endpoints
