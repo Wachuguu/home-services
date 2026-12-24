@@ -7,6 +7,11 @@ cd "$(dirname "$0")/.."
 jar=tasker-backend/target/app.jar
 [ -f "$jar" ] || { echo "Build the server first: scripts/check-backend.sh"; exit 1; }
 
+port=${CHECK_PORT:-18080}
+if curl -s -o /dev/null "http://127.0.0.1:$port/"; then
+  echo "Port $port is already in use. Set CHECK_PORT to another number."; exit 1
+fi
+
 name="hs-migrations-$$"
 log=$(mktemp)
 server=
@@ -27,10 +32,10 @@ for _ in $(seq 60); do
   sleep 1
 done
 
-port=${CHECK_PORT:-18080}
 secret() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
 start() {
-  env SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$dbport/check" SPRING_DATASOURCE_USERNAME=postgres \
+  # exec: the server replaces this step, so that stopping it later really stops the server.
+  exec env SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$dbport/check" SPRING_DATASOURCE_USERNAME=postgres \
     SPRING_DATASOURCE_PASSWORD=check JWT_SECRET="$(secret)" MPESA_CONSUMER_KEY="$(secret)" \
     MPESA_CONSUMER_SECRET="$(secret)" MPESA_PASSKEY="$(secret)" MPESA_SHORTCODE=174379 \
     MPESA_CALLBACK_BASE_URL=https://check.invalid PORT="$port" "$@"
