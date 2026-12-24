@@ -92,13 +92,15 @@ Log in with the phone number. All passwords are `password123`. SMS codes appear 
 * **Client**: `0711111111`
 * **Provider (House cleaning, and Plumbing while it is hidden)**: `0744444444`
 * **Provider (House cleaning and Cleaning help)**: `0755555555`
-* **Admin**: `0700000000` (needs an authenticator app, and there are no admin screens yet)
+* **Admin**: `0700000000` (needs an authenticator app)
 
 ### 5. Try a booking
 1. Log in as the client, choose **House cleaning**, and fill in the form. If the browser does not share your location, choose the area from the list.
 2. Ask **Dan**. The page now says that you are waiting for an answer.
 3. In a private browser window, log in as Dan (`0744444444`), open the request and tap **Accept**.
-4. The client's page shows "Dan Provider said yes" within 20 seconds, with a **Pay** button. Without sandbox keys, paying stops with the message that you have not paid.
+4. The client's page shows "Dan Provider said yes" within 20 seconds, with a **Pay** button. Pay with the number that is filled in. The pretend M-Pesa confirms it after about 15 seconds.
+5. The client now sees a **start code**. From 90 minutes before the booked time, Dan sees **I'm on my way**, then **I'm at the door**, and types the client's code to start the job.
+6. To try cancelling, book again, let Dan set off, and tap **Cancel this job** as the client. The page shows exactly what comes back before anything happens.
 
 If your computer is outside Ongata Rongai and shares its location, the server says that we do not work there yet. Tap **The job is somewhere else** and choose the area.
 
