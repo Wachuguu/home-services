@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
@@ -18,7 +17,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return AppScaffold(
       appBar: const GradientAppBar(title: 'Profile'),
-      body: ListView(
+      body: Material(type: MaterialType.transparency, child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Center(
@@ -42,7 +41,7 @@ class ProfileScreen extends ConsumerWidget {
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
           Text(
-            user.email,
+            user.phoneNumber,
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textMuted),
           ),
@@ -81,12 +80,11 @@ class ProfileScreen extends ConsumerWidget {
           TextButton(
             onPressed: () {
               ref.read(authControllerProvider.notifier).logout();
-              context.go('/login');
             },
             child: const Text('Logout', style: TextStyle(color: AppColors.error, fontSize: 16)),
           ),
         ],
-      ),
+      )),
     );
   }
 }

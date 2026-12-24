@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../data/datasources/job_remote_ds.dart';
 
 class JobController extends AsyncNotifier<List<Job>> {
   @override
   Future<List<Job>> build() async {
+    if (ref.watch(userIdProvider) == null) return [];
     return fetchMyJobs();
   }
 
@@ -25,11 +28,7 @@ class JobController extends AsyncNotifier<List<Job>> {
       ref.invalidateSelf();
       return newJob;
     } on DioException catch (e) {
-      String errorMessage = "Failed to create job.";
-      if (e.response?.data != null && e.response?.data is Map && e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      }
-      throw Exception(errorMessage);
+      throw ApiError.from(e);
     }
   }
 
@@ -38,11 +37,7 @@ class JobController extends AsyncNotifier<List<Job>> {
       await ref.read(jobRemoteDsProvider).updateJobStatus(jobId, action);
       ref.invalidateSelf();
     } on DioException catch (e) {
-      String errorMessage = "Failed to update job status.";
-      if (e.response?.data != null && e.response?.data is Map && e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      }
-      throw Exception(errorMessage);
+      throw ApiError.from(e);
     }
   }
 }

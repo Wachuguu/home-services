@@ -2,31 +2,39 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/api_endpoints.dart';
-import 'auth_interceptor.dart';
+import '../session/session.dart';
 import '../storage/secure_storage_service.dart';
+import 'auth_interceptor.dart';
+
+/// Only tests replace this.
+final httpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
+
+Dio _newDio(HttpClientAdapter? adapter) {
+  final dio = Dio(BaseOptions(
+    baseUrl: ApiEndpoints.baseUrl,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 15),
+    // The website's login cookie only counts together with this header.
+    headers: kIsWeb ? {'X-Client': 'web'} : null,
+    extra: kIsWeb ? {'withCredentials': true} : null,
+  ));
+  if (adapter != null) dio.httpClientAdapter = adapter;
+  if (kDebugMode) {
+    // Addresses only. Passwords, codes and tokens never go into the log.
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      debugPrint('${options.method} ${options.path}');
+      handler.next(options);
+    }));
+  }
+  return dio;
+}
+
+final sessionProvider = Provider<Session>((ref) {
+  return Session(_newDio(ref.watch(httpAdapterProvider)), ref.watch(secureStorageProvider));
+});
 
 final dioClientProvider = Provider<Dio>((ref) {
-  final dio = Dio(
-    BaseOptions(
-      baseUrl: ApiEndpoints.baseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-    ),
-  );
-
-  final secureStorage = ref.watch(secureStorageProvider);
-  dio.interceptors.add(AuthInterceptor(secureStorage));
-
-  if (kDebugMode) {
-    dio.interceptors.add(LogInterceptor(
-      request: true,
-      requestHeader: true,
-      requestBody: true,
-      responseHeader: true,
-      responseBody: true,
-      error: true,
-    ));
-  }
-
+  final dio = _newDio(ref.watch(httpAdapterProvider));
+  dio.interceptors.add(AuthInterceptor(ref.watch(sessionProvider), dio));
   return dio;
 });

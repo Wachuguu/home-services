@@ -12,6 +12,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 
 final jobDetailProvider =
     FutureProvider.family<Job, String>((ref, jobId) async {
+  ref.watch(userIdProvider); // never show the last person's job
   return ref.read(jobRemoteDsProvider).getJob(jobId);
 });
 

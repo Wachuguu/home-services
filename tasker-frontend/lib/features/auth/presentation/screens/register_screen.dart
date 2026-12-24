@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_controller.dart';
+import '../../../../core/network/api_error.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/gradient_button.dart';
 
@@ -17,7 +18,6 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -25,68 +25,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String _selectedRole = 'CLIENT';
   bool _acceptTerms = false;
 
-  String? _emailError;
-  String? _phoneError;
-  String? _generalError;
+  bool _busy = false;
+  ApiError? _error;
 
-  void _register() {
-    if (_formKey.currentState!.validate() && _acceptTerms) {
-      if (_passwordController.text != _confirmPasswordController.text) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Passwords do not match'), backgroundColor: AppColors.error),
-        );
-        return;
-      }
-
-      ref.read(authControllerProvider.notifier).register(
-        fullName: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        phoneNumber: Validators.kenyanPhone(_phoneController.text)!,
-        password: _passwordController.text,
-        role: _selectedRole,
-      );
-    } else if (!_acceptTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the terms and conditions'), backgroundColor: AppColors.error),
-      );
+  Future<void> _register() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    if (!_acceptTerms) {
+      setState(() => _error = const ApiError('Please accept the terms and conditions.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authControllerProvider.notifier).register(
+            fullName: _nameController.text.trim(),
+            phone: Validators.kenyanPhone(_phoneController.text)!,
+            password: _passwordController.text,
+            role: _selectedRole,
+          );
+      TextInput.finishAutofillContext();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authControllerProvider);
-    final isLoading = authState.isLoading;
-
-    ref.listen(authControllerProvider, (previous, next) {
-      if (next.hasError) {
-        final errorMsg = next.error.toString().toLowerCase();
-        setState(() {
-          _emailError = null;
-          _phoneError = null;
-          _generalError = null;
-
-          if (errorMsg.contains('email')) {
-            _emailError = next.error.toString();
-          } else if (errorMsg.contains('number') || errorMsg.contains('phone')) {
-            _phoneError = next.error.toString();
-          } else {
-            _generalError = next.error.toString();
-          }
-        });
-        
-        if (_generalError != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(_generalError!),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      } else if (next.value != null && previous?.value == null) {
-        context.go(next.value!.role == 'CLIENT' ? '/client-home' : '/provider-home');
-      }
-    });
-
+    final fields = _error?.fields ?? const {};
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create Account'),
@@ -129,32 +98,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 16),
               AuthTextField(
-                controller: _emailController,
-                label: 'Email',
-                hint: 'john@example.com',
-                prefixIcon: Icons.email_outlined,
-                keyboardType: TextInputType.emailAddress,
-                validator: Validators.validateEmail,
-                errorText: _emailError,
-              ),
-              const SizedBox(height: 16),
-              AuthTextField(
                 controller: _phoneController,
                 label: 'Phone Number',
                 hint: '0712 345 678',
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
                 validator: Validators.validatePhone,
-                errorText: _phoneError,
+                errorText: fields['phoneNumber'],
               ),
               const SizedBox(height: 16),
               AuthTextField(
                 controller: _passwordController,
                 label: 'Password',
-                hint: 'At least 8 characters',
+                hint: 'At least 10 characters',
                 prefixIcon: Icons.lock_outline,
                 obscureText: true,
-                validator: Validators.validatePassword,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: Validators.validateNewPassword,
+                errorText: fields['password'],
               ),
               const SizedBox(height: 16),
               AuthTextField(
@@ -163,7 +124,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 hint: 'Re-enter password',
                 prefixIcon: Icons.lock_outline,
                 obscureText: true,
-                validator: Validators.validatePassword,
+                validator: (v) => v == _passwordController.text ? null : 'The two passwords are different.',
               ),
               const SizedBox(height: 16),
               CheckboxListTile(
@@ -175,9 +136,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 activeColor: AppColors.primaryBlue,
               ),
               const SizedBox(height: 24),
+              if (_error != null && fields.isEmpty) ...[
+                Text(_error!.message, style: const TextStyle(color: AppColors.error)),
+                const SizedBox(height: 16),
+              ],
               GradientButton(
                 text: 'Register',
-                isLoading: isLoading,
+                isLoading: _busy,
                 onPressed: _register,
               ),
             ],
@@ -190,7 +155,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();

@@ -4,6 +4,9 @@ import 'package:tasker_frontend/core/config/brand.dart';
 
 /// Each file outside the app that shows the name, and the text to replace in it.
 final Map<String, List<(RegExp, String)>> places = {
+  '../tasker-backend/src/main/resources/application.yml': [
+    (RegExp(r'\n  name: .*'), '\n  name: ${Brand.name}'),
+  ],
   'web/index.html': [
     (RegExp(r'<title>.*</title>'), '<title>${Brand.name}</title>'),
     (RegExp(r'<p class="brand">.*</p>'), '<p class="brand">${Brand.name}. ${Brand.slogan}</p>'),

@@ -1,97 +1,97 @@
-import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../domain/models/user.dart';
-import '../../data/datasources/auth_remote_ds.dart';
-import '../../../../core/storage/secure_storage_service.dart';
+import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../../core/network/dio_client.dart';
+import '../../../../core/storage/secure_storage_service.dart';
+import '../../data/datasources/auth_remote_ds.dart';
+import '../../domain/models/user.dart';
+
+/// True while someone must log in again to go on. The screen they were on stays open underneath.
+final loginNeededAgainProvider = StateProvider<bool>((ref) => false);
+
+/// Who is logged in, or null. Only a real logout, or the server ending the login, changes that.
 class AuthController extends AsyncNotifier<User?> {
+  AuthRemoteDs get _server => ref.read(authRemoteDsProvider);
+  SecureStorageService get _storage => ref.read(secureStorageProvider);
+
   @override
   Future<User?> build() async {
-    return await checkAuthStatus();
+    ref.read(sessionProvider).onEnded = () => ref.read(loginNeededAgainProvider.notifier).state = true;
+    final saved = await _storage.getUser();
+    if (saved == null) return null;
+    unawaited(Future(_updateProfile)); // opens at once; no signal is not a problem
+    return User.fromJson(saved);
   }
 
-  Future<User?> checkAuthStatus() async {
-    final storage = ref.read(secureStorageProvider);
-    final token = await storage.getToken();
-    if (token == null) return null;
-
+  Future<void> _updateProfile() async {
     try {
-      return await ref.read(authRemoteDsProvider).getCurrentUser();
+      final before = state.value?.id;
+      final profile = await _server.me();
+      if (state.value?.id == before && before != null) await _show(profile);
     } catch (_) {
-      await storage.deleteToken();
-      return null;
+      // Keep what we have. If the login really ended, the session says so itself.
     }
   }
 
-  Future<void> login(String email, String password) async {
-    state = const AsyncLoading();
+  Future<void> _show(Map<String, dynamic> profile) async {
+    await _storage.saveUser(profile);
+    state = AsyncData(User.fromJson(profile));
+  }
+
+  /// Returns the ID of the next step when an SMS code is needed, or null when the person is in.
+  Future<String?> login(String phone, String password) async {
     try {
-      final response = await ref.read(authRemoteDsProvider).login(email, password);
-      final token = response['token'] as String?;
-      if (token != null) await ref.read(secureStorageProvider).saveToken(token);
-      final user = await ref.read(authRemoteDsProvider).getCurrentUser();
-      state = AsyncData(user);
-    } on DioException catch (e) {
-      String errorMessage = "Login failed. Please check your credentials.";
-      if (e.response?.data != null) {
-        if (e.response?.data is Map) {
-          final data = e.response?.data as Map;
-          if (data.containsKey('message')) {
-            errorMessage = data['message'].toString();
-          }
-        } else {
-          errorMessage = e.response?.data.toString() ?? errorMessage;
-        }
-      }
-      state = AsyncError(errorMessage, e.stackTrace);
-    } catch (e, st) {
-      state = AsyncError("An unexpected error occurred", st);
+      return await _finish(await _server.login(phone, password, await _storage.deviceId()));
+    } catch (e) {
+      throw ApiError.from(e);
     }
   }
 
-  Future<void> register({
-    required String email,
-    required String password,
-    required String fullName,
-    required String phoneNumber,
-    required String role,
-  }) async {
-    state = const AsyncLoading();
+  Future<void> loginWithCode(String challengeId, String code) async {
     try {
-      final response = await ref.read(authRemoteDsProvider).register(
-        email: email,
-        password: password,
-        fullName: fullName,
-        phoneNumber: phoneNumber,
-        role: role,
-      );
-      final token = response['token'] as String?;
-      if (token != null) await ref.read(secureStorageProvider).saveToken(token);
-      final user = await ref.read(authRemoteDsProvider).getCurrentUser();
-      state = AsyncData(user);
-    } on DioException catch (e) {
-      String errorMessage = "Registration failed. Please check your details.";
-      if (e.response?.data != null) {
-        if (e.response?.data is Map) {
-          final data = e.response?.data as Map;
-          if (data.containsKey('message')) {
-            errorMessage = data['message'].toString();
-          }
-        } else {
-          errorMessage = e.response?.data.toString() ?? errorMessage;
-        }
-      }
-      state = AsyncError(errorMessage, e.stackTrace);
-    } catch (e, st) {
-      state = AsyncError("An unexpected error occurred", st);
+      await _finish(await _server.loginWithCode(challengeId, code));
+    } catch (e) {
+      throw ApiError.from(e);
     }
+  }
+
+  Future<void> register({required String fullName, required String phone, required String password, required String role}) async {
+    try {
+      await _finish(await _server.register({
+        'fullName': fullName,
+        'phoneNumber': phone,
+        'password': password,
+        'role': role,
+        'deviceId': await _storage.deviceId(),
+      }));
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<String?> _finish(Map<String, dynamic> answer) async {
+    final next = answer['next'];
+    if (next == 'SMS_CODE') return answer['challengeId'] as String;
+    if (next != null || answer['role'] == 'ADMIN') {
+      throw const ApiError('Admin pages are not in this app yet.');
+    }
+    await ref.read(sessionProvider).start(answer);
+    // Enough to open the app, even if the signal drops now. The full profile follows.
+    await _show({'id': answer['userId'], 'fullName': answer['fullName'], 'role': answer['role']});
+    ref.read(loginNeededAgainProvider.notifier).state = false;
+    unawaited(_updateProfile());
+    return null;
   }
 
   Future<void> logout() async {
-    await ref.read(secureStorageProvider).clearAll();
+    await ref.read(sessionProvider).end();
+    ref.read(loginNeededAgainProvider.notifier).state = false;
     state = const AsyncData(null);
   }
 }
 
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, User?>(() => AuthController());
+final authControllerProvider = AsyncNotifierProvider<AuthController, User?>(() => AuthController());
+
+/// Changes when another person logs in, so that nobody sees the last person's jobs.
+final userIdProvider = Provider<String?>((ref) => ref.watch(authControllerProvider.select((user) => user.value?.id)));

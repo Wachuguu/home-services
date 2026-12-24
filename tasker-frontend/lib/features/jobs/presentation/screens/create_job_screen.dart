@@ -7,6 +7,10 @@ import '../../../../shared/widgets/gradient_app_bar.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../auth/presentation/widgets/auth_text_field.dart';
 import '../../../auth/presentation/widgets/gradient_button.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../auth/data/datasources/auth_remote_ds.dart';
+import '../../../auth/presentation/widgets/code_dialog.dart';
+import '../../domain/models/job.dart';
 import '../controllers/job_controller.dart';
 
 class CreateJobScreen extends ConsumerStatefulWidget {
@@ -65,11 +69,34 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     }
   }
 
+  /// The first booking needs a verified phone number. After the code, the booking goes on by itself.
+  Future<Job> _createJob(Map<String, dynamic> job) async {
+    final jobs = ref.read(jobControllerProvider.notifier);
+    try {
+      return await jobs.createJob(job);
+    } on ApiError catch (e) {
+      if (e.code != 'PHONE_NOT_VERIFIED') rethrow;
+      final server = ref.read(authRemoteDsProvider);
+      try {
+        await server.sendPhoneCode();
+      } catch (e) {
+        throw ApiError.from(e);
+      }
+      final verified = mounted &&
+          await askForCode(context,
+              why: 'We sent a code to your phone. We ask only once, so that nobody can book with a number that is not theirs.',
+              onCode: server.verifyPhone,
+              onSendAgain: server.sendPhoneCode);
+      if (!verified) throw const ApiError('Enter the SMS code to finish your booking.');
+      return jobs.createJob(job);
+    }
+  }
+
   void _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
-      final newJob = await ref.read(jobControllerProvider.notifier).createJob({
+      final newJob = await _createJob({
         'categoryId': int.tryParse(widget.categoryId) ?? widget.categoryId,
         'title': _titleController.text.trim(),
         'description': _descController.text.trim(),

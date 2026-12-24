@@ -1,7 +1,6 @@
 class ProviderMatch {
   final String providerId;
   final String fullName;
-  final String phoneNumber;
   final double distanceKm;
   final double rating;
   final int totalReviews;
@@ -13,7 +12,6 @@ class ProviderMatch {
   const ProviderMatch({
     required this.providerId,
     required this.fullName,
-    required this.phoneNumber,
     required this.distanceKm,
     required this.rating,
     required this.totalReviews,
@@ -29,7 +27,6 @@ class ProviderMatch {
     return ProviderMatch(
       providerId: json['providerId']?.toString() ?? '',
       fullName: json['fullName'] ?? '',
-      phoneNumber: json['phoneNumber'] ?? '',
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
       totalReviews: (json['totalReviews'] as num?)?.toInt() ?? 0,
@@ -44,7 +41,6 @@ class ProviderMatch {
     return {
       'providerId': providerId,
       'fullName': fullName,
-      'phoneNumber': phoneNumber,
       'distanceKm': distanceKm,
       'rating': rating,
       'totalReviews': totalReviews,

@@ -1,14 +1,9 @@
-class Validators {
-  static String? validateEmail(String? value) {
-    if (value == null || value.isEmpty) return 'Email is required';
-    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+');
-    if (!regex.hasMatch(value)) return 'Enter a valid email';
-    return null;
-  }
+import 'package:flutter/widgets.dart';
 
-  static String? validatePassword(String? value) {
-    if (value == null || value.isEmpty) return 'Password is required';
-    if (value.length < 8) return 'Password must be at least 8 characters';
+class Validators {
+  /// The server also refuses common passwords. There are no rules about symbols.
+  static String? validateNewPassword(String? value) {
+    if (value == null || value.characters.length < 10) return 'Use at least 10 characters. A few words together work well.';
     return null;
   }
 
