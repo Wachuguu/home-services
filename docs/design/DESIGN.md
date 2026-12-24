@@ -53,7 +53,10 @@ Light theme only for now.
 ## Sign-up, provider and admin screens
 Approved by the owner on 24 December 2026. Pictures: `screens/work-*.png`. All together with notes: `source/Provider-and-admin.html`.
 
+## The visit: proposed, not approved yet
+Pictures: `screens/visit-*.png`. All together with notes: `source/Visit.html`. Not built before the owner approves them.
+
 ## Not designed yet
-Call-out fee and quote, return visit, extra hours, finishing early, shopping list, "Client not available", rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
+Call-out fee and quote, return visit, extra hours, finishing early, rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
 
 Names, prices, dates and phone numbers in the pictures are samples.

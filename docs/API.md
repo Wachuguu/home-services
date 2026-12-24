@@ -38,7 +38,7 @@ Job changes such as J9 are in [FLOWS.md](FLOWS.md). Requirement IDs are in [REQU
 
 ## 2. Endpoints
 
-This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J5, J6, J7 and J32 except `book-again` and `events`. For money: paying for a booking, the refund of money that a job does not need, contact details, and the admin's payment and refund actions. Paying for a quote or a change, refunds after cancelling, and payouts come in Groups 5 to 7.
+This is the full design. **Built so far:** everything about accounts, services, prices and provider applications, and for jobs the rows J1 to J13, J32 and J33 except `book-again` and `events`. For money: paying for a booking, refunds, contact details, and the admin's payment, refund, case and approval actions. Return visits, paying for a quote or a change, and payouts come in Groups 6 and 7. A late cancellation fee is written down for the provider now, and sent when payouts exist.
 
 ### Public
 
@@ -91,11 +91,13 @@ This is the full design. **Built so far:** everything about accounts, services, 
 | `GET jobs/{id}/shopping-list`, `PUT jobs/{id}/shopping-list` | participants read; job's provider writes, from payment | |
 | `PATCH jobs/{id}/shopping-list/{itemId}` | client ticks items | |
 | `POST jobs/{id}/set-off` `{location}` | job's provider | J8, J34 |
-| `POST jobs/{id}/arrive` `{code, location}` | job's provider | J9, J22 |
+| `POST jobs/{id}/arrive` `{code, location, withoutLocation}` | job's provider | J9, J22. Without a location the first answer is `LOCATION_MISSING` |
+| `POST jobs/{id}/work-area-photos` (`file`) | job's provider | Only when there was no location at the door |
 | `POST jobs/{id}/client-not-available` `{location}`, then `.../call-tapped`, `.../submit` | job's provider | J13, J24 |
+| `POST jobs/{id}/client-not-available/answer` `{text}` | client | Only admins read it. After it, an admin can decide at once |
 | `POST jobs/{id}/withdraw` | job's provider | J7, J10 |
 | `POST jobs/{id}/no-show` | client | J10, J24 |
-| `GET jobs/{id}/cancel-preview`, `POST jobs/{id}/cancel` `{shownRefund}` | client | J11, J12, J19, J23, J32 |
+| `GET jobs/{id}/cancel-preview`, `POST jobs/{id}/cancel` `{shownRefund, providerAskedMe}` | client | J11, J12, J19, J23, J32 |
 | `POST jobs/{id}/quote` `{labour, note}` | job's provider | J14 |
 | `POST jobs/{id}/leave-without-quote` | job's provider | admin case, J17 |
 | `POST jobs/{id}/changes` `{type, sizeId or hours or labour, reason}` | job's provider; client only for a smaller size | J18 |
@@ -123,7 +125,7 @@ Admin login needs a second factor. Every action needs a reason and is recorded.
 | `POST admin/cases/{id}/contact-attempts` | Record a try to reach the client |
 | `POST admin/cases/{id}/ask-evidence` | Starts the 24 hours |
 | `POST admin/cases/{id}/decide` `{outcome, refundKes, newTime, reason}`. `newTime` only for rebooking | J12, J13, J17, J24, J29, J31 |
-| `POST admin/approvals/{id}/approve` | Second admin, never the same person |
+| `GET admin/approvals`, `POST admin/approvals/{id}/approve`, `refuse` `{reason}` | Second admin, never the same person. Without an answer it happens after 24 hours |
 | `POST admin/jobs/{id}/arrive`, `finish`, `problem`, `cancel` | J9, J22, J25, J30, J32, J33 |
 | `POST admin/jobs/{id}/code/unlock` | Makes a new code |
 | `POST admin/jobs/{id}/freeze`, `unfreeze` | While frozen: no automatic completion, payout or refund |
@@ -176,9 +178,10 @@ New migrations from an empty database. The old V1 to V4 files are removed. (A-25
 | `jobs` | Status, booked time, and the saved price, rate and fees |
 | `job_invitations` | Who was asked. **One waiting per job** |
 | `job_questions` | Ready-made questions and answers |
-| `visits` | First visit and return visit. **One first visit and one return visit per accepted provider** |
-| `start_codes` | Version, wrong tries, lock. **Never the code itself** |
-| `location_checks` | Moment, distance, result, limit used |
+| `visits` | One trip of a provider: when they set off and arrived, wrong codes and the version of the code. **Never the code itself. One open visit per job** |
+| `location_checks` | Moment, distance, result, limit used. **Not where the person was** |
+| `absence_reports` | "Client not available": when, the call, and the client's answer |
+| `approvals` | Large admin decisions that wait for a second admin |
 | `charges` | Fixed price, booked hours, call-out, labour, size change, extra hours, extra labour. **One open per job** |
 | `payment_attempts` | Each M-Pesa prompt. **One unsettled per job, one applied per charge** |
 | `payouts`, `payout_attempts`, `refunds`, `refund_attempts` | **One payout per job.** Each try has its own M-Pesa ID |

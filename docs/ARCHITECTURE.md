@@ -83,6 +83,10 @@ Migrations are in `src/main/resources/db/migration`, and Flyway runs them at the
 | V9 | Charges, the ledger, and M-Pesa's messages as received |
 | V10 | Payment requests, refunds, and each try to send one |
 | V11 | Who looked at a phone number or an exact place |
+| V12 | Visits and location checks |
+| V13 | Money for the provider, admin cases, and approvals by a second admin |
+| V14 | "Client not available" |
+| V15 | The shopping list |
 
 Some rules live in the database itself, so two people tapping at the same moment cannot break them: one open request per job, one open question per job, one price per size, and records that cannot be edited.
 

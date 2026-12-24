@@ -8,10 +8,10 @@
 
 | | Client | Provider | Admin |
 |---|---|---|---|
-| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, pay by M-Pesa (test mode), see every state of the payment and of money that goes back, call the provider after paying, cancel before paying | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back. After the client has paid: see the exact place and phone number | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
-| **On the server only** | | | Suspend a provider, change services, areas and price ranges. Look into payments and refunds with an unclear result, ask M-Pesa again, send a failed refund again |
+| **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, pay by M-Pesa (test mode), see every state of the payment and of money that goes back, call the provider after paying, see the start code (also without signal) and when the provider sets off, cancel with the exact cost shown first | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back. After the client has paid: see the exact place and phone number, set off, and start the job with the client's code | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
+| **On the server only** | Report that nobody came, answer a report, tick the shopping list | Report that the client is not there, write the shopping list | Decide about cases, agree to large decisions of another admin, start or cancel a job, make a new start code. Suspend a provider, change services, areas and price ranges. Look into payments and refunds with an unclear result, ask M-Pesa again, send a failed refund again |
 
-**Not built yet:** cancelling a job that is already paid, the start code at the door, the visit itself, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+**Not built yet:** finishing a job, quotes and changes, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Built with
 

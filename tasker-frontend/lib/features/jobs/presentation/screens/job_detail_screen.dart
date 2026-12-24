@@ -286,8 +286,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           await jobs.cancel(job.id, shownRefund: cost.refundKes);
           return;
         } on ApiError catch (e) {
-          if (e.code != 'REFUND_CHANGED') rethrow;
-          if (mounted) showMessage(context, e);
+          if (e.code != 'REFUND_CHANGED') rethrow; // ask again, with the new amounts
         }
       }
     } on ApiError catch (e) {

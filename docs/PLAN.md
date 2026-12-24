@@ -82,6 +82,8 @@ Finished 24 December 2026.
 
 ### Group 5: The visit
 
+In progress. The server is finished. In the app, the screens for "Client not available", no-show and the shopping list wait for the owner's approval of the drawings.
+
 | Task | What | Requirements |
 |---|---|---|
 | 5.1 **T** | "I'm on my way", start code, location checks | VISIT-01, VISIT-02 |
