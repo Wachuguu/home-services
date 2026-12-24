@@ -50,7 +50,10 @@ Light theme only for now.
 - Use plain words: "Achieng is on her way", not "Provider dispatched"
 - No background photos, blur or heavy effects
 
+## Sign-up, provider and admin screens
+Approved by the owner on 24 December 2026. Pictures: `screens/work-*.png`. All together with notes: `source/Provider-and-admin.html`.
+
 ## Not designed yet
-Sign-up and code entry, call-out fee and quote screens, rating, all worker screens, all admin screens. Follow the rules above and show the owner before building them.
+Call-out fee and quote, return visit, extra hours, finishing early, shopping list, "Client not available", rating, and the admin's lists of people and services. Draw them before the group that needs them, and show the owner before building.
 
 Names, prices, dates and phone numbers in the pictures are samples.
