@@ -54,7 +54,9 @@ class ProviderApplicationTest extends IntegrationTest {
         assertThat(status()).isEqualTo("PENDING");
         assertHidden(amina);
 
+        assertThat(read(people.get("me", dan), "$.approved")).isEqualTo("false");
         assertThat(decide("approve", CHECKED)).isEqualTo(204);
+        assertThat(read(people.get("me", dan), "$.approved")).isEqualTo("true");
         assertThat(status()).isEqualTo("APPROVED");
         assertThat(nearby(amina)).contains("Dan").doesNotContain("711000002");
         assertThat(choose(amina)).isEqualTo(200);
