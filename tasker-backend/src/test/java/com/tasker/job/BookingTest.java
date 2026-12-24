@@ -421,7 +421,8 @@ class BookingTest extends IntegrationTest {
     }
 
     private MockHttpServletResponse pay(String job) throws Exception {
-        return people.post("payments/initiate", amina, "{\"jobId\":\"%s\",\"phoneNumber\":\"254711000001\"}".formatted(job));
+        return people.post("jobs/" + job + "/payments", amina,
+                "{\"chargeId\":\"%s\",\"phoneNumber\":\"254711000001\"}".formatted(UUID.randomUUID()), UUID.randomUUID().toString());
     }
 
     private MockHttpServletResponse providers(String job, String query) throws Exception {

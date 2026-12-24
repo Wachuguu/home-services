@@ -46,6 +46,8 @@ public class Bookings {
     /** Only what is not null changes. */
     public record Change(Integer sizeId, Instant startsAt, String description, String estate, String landmark) {}
 
+    /** A payment sent just before the deadline may still arrive. Later money is refunded in full. */
+    private static final Duration WAIT_FOR_PAYMENT = Duration.ofMinutes(3);
     private static final Duration FARTHEST = Duration.ofDays(90);
 
     private final JobAccess access;
@@ -348,6 +350,7 @@ public class Bookings {
         Job job = opened.job();
         Optional<User> asked = waiting(jobId).flatMap(users::findById);
         if (job.getStatus() == JobStatus.ACCEPTED && !clock.instant().isBefore(job.getPayBy())) {
+            if (access.paymentOnItsWay(jobId) && clock.instant().isBefore(job.getPayBy().plus(WAIT_FOR_PAYMENT))) return;
             User provider = job.getProvider();
             close(opened, "RELEASED");
             access.move(opened, JobStep.TIME_IS_UP, JobStatus.REQUESTED);

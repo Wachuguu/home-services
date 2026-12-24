@@ -22,6 +22,8 @@ class SecretsCheckTest {
             .withProperty("mpesa.consumer-secret", "cs-1")
             .withProperty("mpesa.passkey", "pk-1")
             .withProperty("mpesa.shortcode", "174379")
+            .withProperty("mpesa.initiator-name", "in-1")
+            .withProperty("mpesa.security-credential", "sc-1")
             .withProperty("mpesa.callback-base-url", "https://api.example.co.ke")
             .withProperty("mpesa.base-url", "https://sandbox.safaricom.co.ke");
 
@@ -32,7 +34,7 @@ class SecretsCheckTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"app.jwt.secret", "app.data-key", "sms.username", "sms.api-key", "mpesa.consumer-key", "mpesa.consumer-secret", "mpesa.passkey",
-            "mpesa.shortcode", "mpesa.callback-base-url", "spring.datasource.password"})
+            "mpesa.shortcode", "mpesa.initiator-name", "mpesa.security-credential", "mpesa.callback-base-url", "spring.datasource.password"})
     void refusesAMissingSecret(String name) {
         settings.setProperty(name, "");
         assertThatThrownBy(this::check).hasMessageContaining(name);

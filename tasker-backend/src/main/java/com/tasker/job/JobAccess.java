@@ -1,5 +1,6 @@
 package com.tasker.job;
 
+import com.tasker.exception.ApiException;
 import com.tasker.exception.ResourceNotFoundException;
 import com.tasker.job.JobRules.Role;
 import com.tasker.model.Job;
@@ -8,6 +9,7 @@ import com.tasker.model.User;
 import com.tasker.model.UserRole;
 import com.tasker.repository.JobRepository;
 import com.tasker.security.UserPrincipal;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
@@ -16,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +33,9 @@ public class JobAccess {
 
     /** A job, and this person's part in it. */
     public record Opened(Job job, Role role, UUID personId) {}
+
+    /** Everything else waits until M-Pesa's result is known (docs/FLOWS.md, "In flight"). */
+    private static final Set<JobStep> DURING_A_PAYMENT = EnumSet.of(JobStep.PAY, JobStep.REPORT_PROBLEM, JobStep.REVIEW);
 
     private final JobRepository jobs;
     private final JdbcClient db;
@@ -66,6 +73,10 @@ public class JobAccess {
 
     public Opened check(Opened opened, JobStep step) {
         JobRules.check(opened.job().getStatus(), step, opened.role(), opened.job().getPricingType());
+        if (!DURING_A_PAYMENT.contains(step) && paymentOnItsWay(opened.job().getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_CHECKING",
+                    "A payment for this job is on its way. Wait until we know the result, then try again.");
+        }
         return opened;
     }
 
@@ -121,6 +132,12 @@ public class JobAccess {
     private boolean isAsked(UUID jobId, UUID personId) {
         return db.sql("SELECT count(*) FROM job_invitations WHERE job_id = ? AND provider_id = ? AND status = 'WAITING'")
                 .params(jobId, personId).query(Integer.class).single() > 0;
+    }
+
+    /** Sent to M-Pesa, and the result is not known yet. */
+    boolean paymentOnItsWay(UUID jobId) {
+        return db.sql("SELECT count(*) FROM payment_attempts WHERE job_id = ? AND status IN ('CREATED', 'PENDING', 'UNKNOWN', 'REVIEW')")
+                .param(jobId).query(Integer.class).single() > 0;
     }
 
     private static boolean is(User user, UserPrincipal person) {

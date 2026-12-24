@@ -40,15 +40,15 @@ class JobOwnershipTest extends IntegrationTest {
             DELETE, jobs/{id}/photos/{id},            REQUESTED
             POST,   jobs/{id}/withdraw,               ACCEPTED
             POST,   jobs/{id}/cancel,                 ACCEPTED
-            POST,   payments/initiate,                ACCEPTED
-            GET,    payments/{id},                    ACCEPTED
+            POST,   jobs/{id}/payments,               ACCEPTED
+            GET,    jobs/{id}/payments,               ACCEPTED
+            GET,    jobs/{id}/refunds,                ACCEPTED
             """;
 
     @ParameterizedTest(name = "a stranger cannot {0} {1} ({2})")
     @CsvSource(textBlock = EVERY_STEP)
     void strangersAreBlocked(HttpMethod method, String path, String status) throws Exception {
         job = testJob(status, owner, worker);
-        db.update("INSERT INTO payments (job_id, client_id, provider_id, amount) VALUES (?, ?, ?, 2500)", job, owner, worker);
         String before = everything();
         for (UUID stranger : new UUID[]{strangerClient, strangerProvider}) {
             MockHttpServletResponse real = call(stranger, method, path, job);
@@ -81,29 +81,30 @@ class JobOwnershipTest extends IntegrationTest {
             "worker, DELETE, jobs/{id}/invitations/current, REQUESTED, 403",
             "worker, POST,   jobs/{id}/cancel,              REQUESTED, 403",
             "worker, POST,   jobs/{id}/cancel,              ACCEPTED,  403",
-            "worker, POST,   payments/initiate,             ACCEPTED,  403",
-            "worker, GET,    payments/{id},                 ACCEPTED,  403",
+            "worker, POST,   jobs/{id}/payments,           ACCEPTED,  403",
+            "worker, GET,    jobs/{id}/payments,           ACCEPTED,  403",
             "admin,  POST,   jobs/{id}/invitations,         REQUESTED, 403",
             "admin,  POST,   jobs/{id}/accept,              REQUESTED, 403",
             "admin,  POST,   jobs/{id}/withdraw,            ACCEPTED,  403",
             "admin,  POST,   jobs/{id}/cancel,              ACCEPTED,  403",
-            "admin,  POST,   payments/initiate,             ACCEPTED,  403",
+            "admin,  POST,   jobs/{id}/payments,           ACCEPTED,  403",
             "admin,  GET,    jobs/{id},                     ACCEPTED,  200",
-            "admin,  GET,    payments/{id},                 ACCEPTED,  200",
+            "admin,  GET,    jobs/{id}/payments,           ACCEPTED,  200",
             "worker, GET,    jobs/{id},                     REQUESTED, 200",
             "worker, GET,    jobs/{id},                     ACCEPTED,  200",
             "worker, POST,   jobs/{id}/accept,              REQUESTED, 200",
             "worker, POST,   jobs/{id}/decline,             REQUESTED, 204",
             "worker, POST,   jobs/{id}/withdraw,            ACCEPTED,  204",
             "owner,  GET,    jobs/{id},                     ACCEPTED,  200",
-            "owner,  GET,    payments/{id},                 ACCEPTED,  200",
+            "owner,  GET,    jobs/{id}/payments,           ACCEPTED,  200",
+            "owner,  GET,    jobs/{id}/refunds,             ACCEPTED,  200",
+            "worker, GET,    jobs/{id}/refunds,             ACCEPTED,  403",
             "owner,  POST,   jobs/{id}/cancel,              ACCEPTED,  200",
             // Paid jobs wait for the refund rules, so no money can be lost by leaving early.
             "owner,  POST,   jobs/{id}/cancel,              BOOKED,    409",
             "worker, POST,   jobs/{id}/withdraw,            BOOKED,    409"})
     void eachRoleCanDoItsOwnPartOnly(String who, HttpMethod method, String path, String status, int expected) throws Exception {
         job = testJob(status, owner, worker);
-        db.update("INSERT INTO payments (job_id, client_id, provider_id, amount) VALUES (?, ?, ?, 2500)", job, owner, worker);
         UUID user = switch (who) {
             case "owner" -> owner;
             case "worker" -> worker;
@@ -129,13 +130,17 @@ class JobOwnershipTest extends IntegrationTest {
     }
 
     private MockHttpServletResponse call(UUID user, HttpMethod method, String path, UUID id) throws Exception {
-        return people.call(method, path.replace("{id}", id.toString()), user == null ? null : tokenOf(user), method == HttpMethod.GET ? null : """
+        String token = user == null ? null : tokenOf(user);
+        if (path.endsWith("/payments") && method == HttpMethod.POST && token != null) {
+            return people.post(path.replace("{id}", id.toString()), token, "{\"chargeId\":\"" + id + "\",\"phoneNumber\":\"0711000003\"}", "key");
+        }
+        return people.call(method, path.replace("{id}", id.toString()), token, method == HttpMethod.GET ? null : """
                 {"jobId":"%s","providerId":"%s","shownPrice":2500,"phoneNumber":"254711000003","questionId":1,"answer":"Yes"}""".formatted(id, worker));
     }
 
     private String everything() {
         return db.queryForList("SELECT * FROM jobs").toString() + db.queryForList("SELECT * FROM job_invitations")
-                + db.queryForList("SELECT * FROM job_questions") + db.queryForList("SELECT * FROM payments");
+                + db.queryForList("SELECT * FROM job_questions") + db.queryForList("SELECT * FROM payment_attempts") + db.queryForList("SELECT * FROM charges");
     }
 
     private UUID user(String name, String phone, String role) {

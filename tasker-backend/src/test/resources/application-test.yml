@@ -1,5 +1,6 @@
 # Only for automated tests. The database address comes from the test container.
 app:
+  background-work: false
   data-key: only-for-automated-tests-never-used-anywhere-else
   jwt:
     secret: only-for-automated-tests-never-used-anywhere-else
@@ -15,4 +16,6 @@ mpesa:
   consumer-secret: only-for-automated-tests
   passkey: only-for-automated-tests
   shortcode: "000000"
+  initiator-name: only-for-automated-tests
+  security-credential: only-for-automated-tests
   callback-base-url: https://tests.invalid

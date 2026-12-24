@@ -69,6 +69,10 @@ public abstract class IntegrationTest {
             db.update("INSERT INTO job_invitations (job_id, provider_id, status, asked_at, answer_by) "
                     + "VALUES (?, ?, 'WAITING', timestamptz '2027-01-04 06:00Z', timestamptz '2027-01-04 07:00Z')", job, provider);
         }
+        if (status.equals("ACCEPTED")) {
+            db.update("INSERT INTO charges (job_id, kind, amount_kes, status, created_at) VALUES (?, 'BOOKING', 2500, 'OPEN', ?)",
+                    job, java.sql.Timestamp.from(clock.instant()));
+        }
         return job;
     }
 

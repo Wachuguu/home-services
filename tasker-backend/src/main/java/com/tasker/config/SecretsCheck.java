@@ -22,7 +22,7 @@ public class SecretsCheck implements InitializingBean {
 
     private static final List<String> REQUIRED = List.of(
             "app.jwt.secret", "app.data-key", "sms.username", "sms.api-key", "mpesa.consumer-key", "mpesa.consumer-secret", "mpesa.passkey",
-            "mpesa.shortcode", "mpesa.callback-base-url", "spring.datasource.password");
+            "mpesa.shortcode", "mpesa.initiator-name", "mpesa.security-credential", "mpesa.callback-base-url", "spring.datasource.password");
 
     /** Every secret-like value that is or was written in this repository. */
     private static final Set<String> PUBLIC_VALUES = Set.of(

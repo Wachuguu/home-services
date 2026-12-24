@@ -15,6 +15,8 @@ public class MpesaConfig {
     private String consumerSecret;
     private String passkey;
     private String shortcode;
+    private String initiatorName;
+    private String securityCredential;
     private String callbackBaseUrl;
     private String baseUrl;
 }

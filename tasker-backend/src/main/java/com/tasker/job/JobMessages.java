@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /** Messages about a job. They leave only after the change is saved, and a failed message never undoes the change. */
 @Component
-class JobMessages {
+public class JobMessages {
 
     private final SmsOutbox sms;
     private final NotificationService notifications;
@@ -22,18 +22,21 @@ class JobMessages {
         this.notifications = notifications;
     }
 
-    void sms(User to, String text) {
-        String phone = to.getPhoneNumber();
+    public void sms(User to, String text) {
+        sms(to.getPhoneNumber(), text);
+    }
+
+    public void sms(String phone, String text) {
         afterSaving(() -> sms.send(phone, text));
     }
 
-    void push(User to, UUID jobId, String title, String text) {
+    public void push(User to, UUID jobId, String title, String text) {
         UUID person = to.getId();
         afterSaving(() -> notifications.sendNotification(person, title, text, Map.of("jobId", jobId.toString())));
     }
 
     /** "Mary Wanjiku" is "Mary" until both have a job together. */
-    static String firstName(User user) {
+    public static String firstName(User user) {
         return user.getFullName().trim().split("\\s+")[0];
     }
 

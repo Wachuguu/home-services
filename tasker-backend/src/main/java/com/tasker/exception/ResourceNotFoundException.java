@@ -6,7 +6,7 @@ import java.util.Map;
 public class ResourceNotFoundException extends RuntimeException {
 
     private static final Map<String, String> NAMES =
-            Map.of("Setting", "setting", "Provider", "provider", "Job", "job", "Payment", "payment", "User", "account", "ServiceCategory", "service");
+            Map.of("Setting", "setting", "Provider", "provider", "Job", "job", "Payment", "payment", "Refund", "refund", "User", "account", "ServiceCategory", "service");
 
     public ResourceNotFoundException(String resourceName, String fieldName, Object fieldValue) {
         super("We cannot find this " + NAMES.getOrDefault(resourceName, "item") + ".");

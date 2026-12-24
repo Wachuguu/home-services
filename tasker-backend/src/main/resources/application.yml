@@ -48,6 +48,9 @@ mpesa:
   consumer-secret: ${MPESA_CONSUMER_SECRET:}
   passkey: ${MPESA_PASSKEY:}
   shortcode: ${MPESA_SHORTCODE:}
+  # Needed to send money back. Not the password itself: Safaricom's portal encrypts it.
+  initiator-name: ${MPESA_INITIATOR_NAME:}
+  security-credential: ${MPESA_SECURITY_CREDENTIAL:}
   callback-base-url: ${MPESA_CALLBACK_BASE_URL:}
   # Test payments only. The server refuses any other address (A-15).
   base-url: https://sandbox.safaricom.co.ke

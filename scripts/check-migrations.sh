@@ -38,6 +38,7 @@ start() {
   exec env SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$dbport/check" SPRING_DATASOURCE_USERNAME=postgres \
     SPRING_DATASOURCE_PASSWORD=check JWT_SECRET="$(secret)" DATA_KEY="$(secret)" SMS_USERNAME=sandbox SMS_API_KEY="$(secret)" MPESA_CONSUMER_KEY="$(secret)" \
     MPESA_CONSUMER_SECRET="$(secret)" MPESA_PASSKEY="$(secret)" MPESA_SHORTCODE=174379 \
+    MPESA_INITIATOR_NAME=check MPESA_SECURITY_CREDENTIAL="$(secret)" \
     MPESA_CALLBACK_BASE_URL=https://check.invalid PORT="$port" "$@"
 }
 start java -Xmx384m -jar "$jar" >"$log" 2>&1 &

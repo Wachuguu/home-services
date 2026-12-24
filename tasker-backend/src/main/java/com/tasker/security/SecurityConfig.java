@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/services/**", "/api/v1/areas").permitAll()
-                        .requestMatchers("/api/v1/mpesa/**").permitAll()
+                        .requestMatchers("/api/v1/hooks/mpesa/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
