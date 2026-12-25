@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/constants/api_endpoints.dart';
-import '../../../../core/photos/photos.dart';
 import '../../../../core/utils/kenya_time.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../shared/widgets/look.dart';
@@ -30,7 +28,6 @@ List<Widget> workCards(BuildContext context, Job job, {required String other, re
         ('Work done', null),
       ], now: job.isOnTheWay ? 2 : 1),
     if (!isClient && work.limits != null && change == null) ..._offers(context, job, work, other, busy: busy, run: run),
-    if (job.status == 'AWAITING_CONFIRMATION') ..._ended(job, work, other, isClient: isClient),
   ];
 }
 
@@ -183,28 +180,4 @@ Future<void> _askForHours(BuildContext context, Job job, String client, DoStep r
     SideButton('Not now', onPressed: () => Navigator.pop(context, false)),
   ]);
   if (sure == true) await run((jobs) => jobs.sendChange(job.id, 'HOURS', hours: hours));
-}
-
-List<Widget> _ended(Job job, Work work, String other, {required bool isClient}) {
-  final finish = work.finish;
-  if (work.visitOnly) {
-    final fee = kes(job.priceKes!);
-    return [
-      Panel(isClient
-          ? 'You pay nothing more. $other can get the call-out fee of $fee for the visit. If you paid for labour, that money goes back to you.'
-          : 'The work was not done, so this job is only about the call-out fee of $fee. We tell you by SMS when it is decided.'),
-    ];
-  }
-  return [
-    if (finish != null && finish.minutesLeft > 0)
-      BigNumber(
-          name: '${isClient ? 'You paid for' : 'Booked'} ${job.hours} hours',
-          value: '${howLong(finish.minutesLeft)} left',
-          text: 'From ${kenyaHour(work.startedAt)} to ${kenyaHour(finish.finishedAt)}'),
-    if (finish?.photoId case final photo?) PhotoSeen('${ApiEndpoints.photos(job.id)}/$photo', title: 'Photo of the work', text: 'Added at ${kenyaHour(finish!.finishedAt)}'),
-    if (job.steps.contains('MORE_WORK'))
-      Panel('Ask before ${kenyaHour(finish!.moreWorkUntil!)}, and $other works until ${kenyaHour(work.paidUntil!)} at no extra cost. Unused time is not paid back.',
-          title: 'Is there more of the same work?'),
-    Panel(isClient ? 'We are still holding your money.' : 'We told $other. Your money is safe with us until the job is confirmed.'),
-  ];
 }

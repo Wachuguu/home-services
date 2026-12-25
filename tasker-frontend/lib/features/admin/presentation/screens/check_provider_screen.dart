@@ -13,7 +13,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/look.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../provider/presentation/provider_data.dart' show ask;
-import 'admin_home_screen.dart';
+import '../admin_data.dart';
 
 final _detailsProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
   ref.watch(userIdProvider);
@@ -55,7 +55,7 @@ class _CheckProviderScreenState extends ConsumerState<CheckProviderScreen> {
       await ask(() => ref
           .read(dioClientProvider)
           .post('${ApiEndpoints.adminProviders}/${widget.providerId}/$decision', data: {...body, 'reason': _reason.text.trim()}));
-      ref.invalidate(waitingProvidersProvider);
+      ref.invalidate(adminPageProvider);
       if (!mounted) return;
       showMessage(context, done);
       context.canPop() ? context.pop() : context.go('/admin');

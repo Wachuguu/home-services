@@ -41,6 +41,12 @@ class Job {
   /// From the start code on.
   final Work? work;
 
+  /// A reported problem, or a payout that our team checks with both sides.
+  final Problem? problem;
+
+  /// "I felt unsafe" is possible, also long after the job. Always false for the provider.
+  final bool canSayUnsafe;
+
   /// The answer of the server, to keep for a moment without signal.
   final Map<String, dynamic> raw;
 
@@ -73,6 +79,8 @@ class Job {
         serviceId = '${json['serviceId'] ?? ''}',
         photos = List<String>.from(json['photos'] ?? []),
         raw = json,
+        problem = json['problem'] == null ? null : Problem.fromJson(json['problem']),
+        canSayUnsafe = savedAt == null && json['canSayUnsafe'] == true,
         work = json['work'] == null ? null : Work.fromJson(json['work']),
         visit = json['visit'] == null ? null : Visit.fromJson(json['visit']),
         steps = savedAt != null ? const {} : {...List<String>.from(json['steps'] ?? [])};
@@ -90,8 +98,15 @@ class Job {
   /// The provider is on the way or at the door. A return visit keeps its own status.
   bool get isOnTheWay => status == 'ON_THE_WAY' || status == 'RETURN_DUE' && visit?.setOffAt != null;
 
-  /// What the client has paid or pays in all.
-  int? get wholeKes => work?.labourKes ?? priceKes;
+  /// What the client has paid or pays in all. After a visit without work only the call-out fee is left.
+  int? get wholeKes => work?.visitOnly == true ? priceKes : work?.labourKes ?? priceKes;
+
+  /// The work has ended, and the page only asks or says one thing.
+  bool get isAfterWork =>
+      status == 'AWAITING_CONFIRMATION' ||
+      status == 'DISPUTED' ||
+      status == 'COMPLETED' && (clientName == null || problem != null) ||
+      status == 'CANCELLED' && problem != null;
 
   /// First name only, for sentences.
   String get providerFirstName => (providerName ?? askedName)?.split(' ').first ?? 'The provider';
@@ -118,6 +133,9 @@ class Work {
   /// For the provider only, while working.
   final Limits? limits;
 
+  /// While the finished work waits for the client's answer.
+  final Payday? payday;
+
   Work.fromJson(Map<String, dynamic> json)
       : startedAt = DateTime.parse(json['startedAt']),
         paidUntil = Job._time(json['paidUntil']),
@@ -126,7 +144,53 @@ class Work {
         returnVisit = json['returnVisit'] == null ? null : ReturnVisit.fromJson(json['returnVisit']),
         finish = json['finish'] == null ? null : Finish.fromJson(json['finish']),
         visitOnly = json['visitOnly'] ?? false,
+        payday = json['payday'] == null ? null : Payday.fromJson(json['payday']),
         limits = json['limits'] == null ? null : Limits.fromJson(json['limits']);
+}
+
+/// When the money is paid, or when our team answers.
+class Payday {
+  final DateTime confirmBy;
+  final bool underReview, newProvider;
+  final DateTime? decideBy;
+
+  /// For the client: our team looks first, so the app does not promise an automatic payment.
+  final bool willBeChecked;
+
+  Payday.fromJson(Map<String, dynamic> json)
+      : confirmBy = DateTime.parse(json['confirmBy']),
+        underReview = json['underReview'] ?? false,
+        newProvider = json['newProvider'] ?? false,
+        decideBy = Job._time(json['decideBy']),
+        willBeChecked = json['willBeChecked'] ?? false;
+}
+
+/// Words or a photo about a problem.
+typedef Told = ({String? text, String? photoId});
+
+/// Something is wrong, or our team asks both sides.
+class Problem {
+  /// NOT_FINISHED, BROKEN, CASH, UNSAFE or OTHER. Empty when only the payment is checked. The provider never gets UNSAFE.
+  final String? kind, reason;
+
+  /// Until when something can be added.
+  final DateTime? evidenceUntil, decideBy;
+  final List<Told> mine, theirs;
+  final ({int refundKes, String reason})? decision;
+
+  Problem.fromJson(Map<String, dynamic> json)
+      : kind = json['kind'],
+        reason = json['reason'],
+        evidenceUntil = Job._time(json['evidenceUntil']),
+        decideBy = Job._time(json['decideBy']),
+        mine = _told(json['mine']),
+        theirs = _told(json['theirs']),
+        decision = json['decision'] == null ? null : (refundKes: json['decision']['refundKes'], reason: json['decision']['reason'] ?? '');
+
+  bool get isUnsafe => kind == 'UNSAFE';
+  bool get canAdd => decision == null && evidenceUntil != null && DateTime.now().isBefore(evidenceUntil!);
+
+  static List<Told> _told(Object? list) => [for (final it in list as List? ?? []) (text: it['text'], photoId: it['photoId'])];
 }
 
 /// Something that waits for an answer or a payment: the labour price, another size, more hours or more labour.

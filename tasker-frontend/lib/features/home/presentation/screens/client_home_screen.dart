@@ -11,6 +11,7 @@ import '../../../categories/presentation/controllers/category_controller.dart';
 import '../../../jobs/presentation/controllers/job_controller.dart';
 import '../../../jobs/data/datasources/job_remote_ds.dart';
 import '../../../jobs/presentation/screens/job_list_screen.dart';
+import '../../../jobs/presentation/widgets/call.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 
 final _areasProvider = FutureProvider((ref) => ref.read(jobRemoteDsProvider).areas());
@@ -96,12 +97,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       };
 }
 
-/// Short answers from the approved rules (docs/DECISIONS.md). The support number is added before opening.
+/// Short answers from the approved rules (docs/DECISIONS.md), and our number.
 class _Help extends StatelessWidget {
   const _Help();
 
   @override
-  Widget build(BuildContext context) => const ZPage(title: 'Help', children: [
+  Widget build(BuildContext context) => const ZPage(title: 'Help', bottom: [CallUs(main: true)], children: [
         Panel('Call 999 or 112.', title: 'In danger?'),
         _Answer('When do I pay?', 'Only after the provider says yes. You see the full price before you ask anyone.'),
         _Answer('Can I cancel?', 'Yes. It costs nothing until the provider has set off. After that, the provider gets KES 300 or 30% of the price for the trip, whichever is lower, or the call-out fee. You see the exact amount first.'),

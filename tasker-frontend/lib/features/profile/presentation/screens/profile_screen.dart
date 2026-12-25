@@ -16,6 +16,7 @@ class ProfileScreen extends ConsumerWidget {
     return ZPage(title: user.fullName, subtitle: localPhone(user.phoneNumber), children: [
       if (user.role == 'PROVIDER') ...[
         LinkCard('My prices', 'You decide what your work is worth', icon: Icons.payments_outlined, onTap: () => context.push('/prices')),
+        LinkCard('M-Pesa number', 'Where your earnings go', icon: Icons.phone_iphone, onTap: () => context.push('/payout-number')),
         if (!user.approved)
           LinkCard('My application', 'Your ID, prices and two people we can call', icon: Icons.badge_outlined, onTap: () => context.push('/apply')),
       ],

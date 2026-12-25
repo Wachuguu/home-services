@@ -10,6 +10,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../shared/widgets/look.dart';
 import '../../../auth/domain/models/user.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../earnings/presentation/screens/earnings_screen.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../../jobs/presentation/controllers/job_controller.dart';
 import '../../../jobs/presentation/screens/job_list_screen.dart';
@@ -47,9 +48,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     return Scaffold(
       body: switch (_tab) {
         1 => const JobListScreen(),
-        2 => const ZPage(title: 'My earnings', children: [
-            ZCard(child: Text('Nothing earned yet. After each finished job you see here what the client paid, what we keep and what you get.')),
-          ]),
+        2 => const EarningsScreen(),
         3 => const ProfileScreen(),
         _ => user.approved ? _today(user) : _notApproved(user),
       },
@@ -160,7 +159,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           if (job.youGetKes != null)
             Row(children: [
               const Expanded(child: Text('You get')),
-              Text(kes(job.youGetKes!), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              Flexible(flex: 2, child: Text(kes(job.youGetKes!), textAlign: TextAlign.right, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
             ]),
           MainButton('See the request', onPressed: () => context.push('/jobs/${job.id}')),
         ]),

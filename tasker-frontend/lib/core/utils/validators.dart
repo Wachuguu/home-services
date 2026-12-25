@@ -27,6 +27,12 @@ class Validators {
   }
 }
 
+/// "0712 ••• 678", when others may see the screen.
+String maskedPhone(String phone) {
+  final parts = localPhone(phone).split(' ');
+  return parts.length == 3 ? '${parts[0]} ••• ${parts[2]}' : phone;
+}
+
 /// "0712 345 678", the way people in Kenya write it.
 String localPhone(String phone) {
   final full = Validators.kenyanPhone(phone);

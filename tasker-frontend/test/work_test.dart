@@ -219,7 +219,8 @@ void main() {
       expect(find.text('Mary is finished'), findsOneWidget);
       expect(find.text('1 hour left'), findsOneWidget);
       expect(find.textContaining('Unused time is not paid back'), findsOneWidget);
-      expect(find.textContaining('All good'), findsNothing, reason: 'comes with paying the provider');
+      expect(find.text('All good, pay KES 1,600'), findsOneWidget);
+      expect(find.text('There is a problem'), findsOneWidget);
       await tap(tester, 'Ask for more work');
       expect(server.to('jobs/j1/more-work'), hasLength(1));
     });
@@ -236,16 +237,22 @@ void main() {
     });
   });
 
-  testWidgets('finishing needs the photo first', (tester) async {
+  testWidgets('finishing works without a photo', (tester) async {
     final server = provider(job('FIXED', 'IN_PROGRESS', provider: true, steps: ['FINISH']));
     await open(tester, server);
-    expect(canTap(tester, 'I’m finished'), isFalse);
-    await tap(tester, 'Photo of the finished work');
+    await tap(tester, 'I’m finished');
+    expect(server.to('jobs/j1/finish').single.data, isNull);
+  });
+
+  testWidgets('a photo can go along with finishing', (tester) async {
+    final server = provider(job('FIXED', 'IN_PROGRESS', provider: true, steps: ['FINISH']));
+    await open(tester, server);
+    await tap(tester, 'Photo of the work (optional)');
     if (find.text('Choose a photo').evaluate().isNotEmpty) await tap(tester, 'Choose a photo');
     server.after['finish'] = job('FIXED', 'AWAITING_CONFIRMATION', provider: true);
     await tap(tester, 'I’m finished');
     expect(files(server, 'finish'), 1);
-    expect(find.text('You are finished'), findsOneWidget);
+    expect(find.text('Job done'), findsOneWidget);
   });
 
   testWidgets('extra labour needs an amount, a reason and a photo', (tester) async {
@@ -319,6 +326,8 @@ void main() {
   testWidgets('a visit without work says what happens to the fee', (tester) async {
     await open(tester, client(job('QUOTE', 'AWAITING_CONFIRMATION', price: 500, work: {'visitOnly': true})));
     expect(find.text('The visit has ended'), findsOneWidget);
+    expect(find.text('Did Mary visit you?'), findsOneWidget);
+    await tap(tester, 'See details');
     expect(find.textContaining('You pay nothing more'), findsOneWidget);
   });
 

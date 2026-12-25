@@ -18,6 +18,7 @@ import '../../../payment/domain/payment.dart';
 import '../../data/datasources/job_remote_ds.dart';
 import '../../domain/models/job.dart';
 import '../controllers/job_controller.dart';
+import '../widgets/after_work.dart';
 import '../widgets/answer_change.dart';
 import '../widgets/booking_parts.dart';
 import '../widgets/call.dart';
@@ -36,7 +37,7 @@ class JobDetailScreen extends ConsumerStatefulWidget {
 class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   bool _busy = false;
 
-  /// The photo of the finished work, sent together with "I'm finished".
+  /// A photo of the finished work, if there is one, sent together with "I'm finished".
   Uint8List? _photo;
   late final Timer _refresh;
 
@@ -46,7 +47,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     // While someone is waiting for the other side, look every 20 seconds.
     _refresh = Timer.periodic(const Duration(seconds: 20), (_) {
       final status = ref.read(jobProvider(widget.jobId)).valueOrNull?.status;
-      if (const {'REQUESTED', 'ACCEPTED', 'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION'}.contains(status)) ref.invalidate(jobProvider(widget.jobId));
+      if (const {'REQUESTED', 'ACCEPTED', 'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION', 'DISPUTED'}.contains(status)) ref.invalidate(jobProvider(widget.jobId));
     });
   }
 
@@ -85,6 +86,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Widget _page(Job job) {
+    if (job.isAfterWork) return AfterWork(job: job, busy: _busy, run: _do);
     final change = job.work?.change;
     if (change != null && !change.sentByMe && change.kind != 'HOURS' && job.savedAt == null) {
       return AnswerChange(job: job, change: change, busy: _busy, run: _do, onCancel: () => _cancel(job));
@@ -123,8 +125,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           MainButton('I’m at the door', onPressed: () => context.push('/jobs/$id/arrive')),
         if (writePrice && change == null) MainButton('Write the price', onPressed: () => context.push('/jobs/$id/price')),
         if (toFinish) ...[
-          MainButton('I’m finished', busy: _busy, onPressed: _photo == null ? null : () => _finish(job)),
-          Small('${_photo == null ? 'Add the photo first. ' : ''}In danger? Call 999 or 112', center: true),
+          MainButton('I’m finished', busy: _busy, onPressed: () => _finish(job)),
+          const Small('In danger? Call 999 or 112', center: true),
         ],
         if (contact != null)
           atTheDoor && !reported || toAnswer || toFinish || asksMe || writePrice && change == null
@@ -132,7 +134,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
               : MainButton('Call $other', onPressed: () => call(context, contact.phone)),
         if (atTheDoor && reported) SideButton('I have the start code', onPressed: () => context.push('/jobs/$id/arrive')),
         if (writePrice && change != null) SideButton('Change my price (once)', onPressed: () => context.push('/jobs/$id/price')),
-        if (job.steps.contains('MORE_WORK')) SideButton('Ask for more work', onPressed: _busy ? null : () => _do((jobs) => jobs.act(id, 'more-work'))),
         if (job.steps.contains('REPORT_REQUEST')) QuietButton('Report this request', danger: true, onPressed: _busy ? null : () => _reportRequest(job, name)),
         if (job.status == 'RETURN_DUE' && job.steps.contains('PROPOSE_RETURN') && back?.proposedFor == null)
           SideButton('Ask for another time', onPressed: () => context.push('/jobs/$id/return')),
@@ -158,11 +159,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ],
       children: [
         if (job.savedAt case final at?) OldNews(at),
+        if (job.problem case Problem(isUnsafe: true, decision: null)) LinkCard('We’ll call you', 'Only our team knows why.', icon: Icons.phone_outlined, onTap: () => context.push('/jobs/$id/details')),
         if (absence != null) ..._absence(job, absence, isClient: isClient, client: other),
         if (code != null)
           BigNumber(name: job.status == 'RETURN_DUE' ? 'Your new start code' : 'Your start code', value: code, text: '${job.status == 'RETURN_DUE' ? 'The old code no longer works. ' : ''}Give it only when ${job.providerFirstName} is at your door.', spaced: true),
         ...workCards(context, job, other: name, busy: _busy, run: _do),
-        if (toFinish) PhotoCard('Photo of the finished work', photo: _photo, onPhoto: _busy ? null : (photo) => setState(() => _photo = photo)),
+        if (toFinish) PhotoCard('Photo of the work (optional)', photo: _photo, onPhoto: _busy ? null : (photo) => setState(() => _photo = photo)),
         if (!isClient && (job.status == 'BOOKED' || job.status == 'RETURN_DUE' && !job.isOnTheWay) && !job.steps.contains('SET_OFF') && job.visit != null && job.savedAt == null)
           Panel(kenyaTime(job.visit!.setOffFrom), title: 'You can set off from:'),
         if (job.visit?.needsPhoto ?? false)
@@ -218,6 +220,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           else if (job.canAsk.isNotEmpty)
             SideButton('Choose a question', onPressed: _busy ? null : () => _askQuestion(job)),
         ],
+        if (isClient && job.canSayUnsafe) QuietButton('There is a problem', danger: true, onPressed: () => context.push('/jobs/$id/problem')),
       ],
     );
   }
@@ -271,7 +274,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _finish(Job job) async {
-    if (await _do((jobs) => jobs.finish(job.id, _photo!)) && mounted) setState(() => _photo = null);
+    if (await _do((jobs) => jobs.finish(job.id, _photo)) && mounted) setState(() => _photo = null);
   }
 
   Future<void> _reportRequest(Job job, String client) async {
@@ -359,11 +362,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         'IN_PROGRESS' => ('Working now', _started(job)),
         'RETURN_DUE' when job.isOnTheWay => (job.clientName != null ? '${job.providerFirstName} is on the way' : 'You are on the way', 'Agreed for ${kenyaTime(job.startsAt)}'),
         'RETURN_DUE' => (job.clientName != null ? '${job.providerFirstName} comes back' : 'You come back', kenyaTime(job.startsAt)),
-        'AWAITING_CONFIRMATION' || 'COMPLETED' when job.work?.visitOnly == true => ('The visit has ended', job.title),
-        'AWAITING_CONFIRMATION' => (
-            job.clientName != null ? '${job.providerFirstName} is finished' : 'You are finished',
-            [job.title, if (job.work?.finish case final finish?) 'finished ${kenyaTime(finish.finishedAt)}'].join(', ')
-          ),
+        'COMPLETED' when job.work?.visitOnly == true => ('The visit has ended', job.title),
         'CANCELLED' => ('Cancelled', 'Nothing more will happen with this job.'),
         _ => (job.title, null),
       };
@@ -464,7 +463,6 @@ class _Progress extends StatelessWidget {
       'ACCEPTED' => 1,
       'BOOKED' => 2,
       'COMPLETED' => 5,
-      'AWAITING_CONFIRMATION' => 4,
       'ON_THE_WAY' => 2,
       _ => 3,
     };

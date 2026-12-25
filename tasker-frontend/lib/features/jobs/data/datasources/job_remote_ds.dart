@@ -111,7 +111,18 @@ class JobRemoteDs {
   Future<void> agreeToReturn(String id, DateTime shown) =>
       _call('POST', ApiEndpoints.jobAction(id, 'return-visit/accept'), body: {'time': shown.toUtc().toIso8601String()});
 
-  Future<void> finish(String id, Uint8List photo) => sendPhoto(_dio, ApiEndpoints.jobAction(id, 'finish'), photo);
+  /// A photo is always optional.
+  Future<void> finish(String id, Uint8List? photo) => photo == null ? act(id, 'finish') : sendPhoto(_dio, ApiEndpoints.jobAction(id, 'finish'), photo);
+
+  // ---- after the work
+
+  /// [kind] is NOT_FINISHED, BROKEN, CASH, UNSAFE or OTHER. Only OTHER needs words.
+  Future<void> reportProblem(String id, String kind, String words) =>
+      _call('POST', ApiEndpoints.jobAction(id, 'problem'), body: {'kind': kind, if (words.isNotEmpty) 'reason': words});
+
+  /// Words or one photo, so on weak data only the missing part is sent again.
+  Future<void> tell(String id, {String? words, Uint8List? photo}) =>
+      sendPhoto(_dio, ApiEndpoints.jobAction(id, 'evidence'), photo, fields: {if (words != null) 'text': words});
 
   Future<void> reportRequest(String id, String text) => _call('POST', ApiEndpoints.jobAction(id, 'report-request'), body: {'text': text});
 

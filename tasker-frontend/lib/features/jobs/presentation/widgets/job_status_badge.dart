@@ -14,8 +14,8 @@ class JobStatusBadge extends StatelessWidget {
     'INSPECTING': ('Preparing the price', Mood.good),
     'IN_PROGRESS': ('Work in progress', Mood.good),
     'RETURN_DUE': ('Return visit planned', Mood.good),
-    'AWAITING_CONFIRMATION': ('Finished, please confirm', Mood.wait),
-    'DISPUTED': ('Problem reported', Mood.bad),
+    'AWAITING_CONFIRMATION': ('Finished', Mood.wait),
+    'DISPUTED': ('Payment on hold', Mood.wait),
     'COMPLETED': ('Completed', Mood.good),
     'CANCELLED': ('Cancelled', Mood.plain),
   };

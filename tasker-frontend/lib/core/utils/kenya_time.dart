@@ -14,6 +14,20 @@ String kenyaTime(DateTime time) {
   return '${_days[t.weekday - 1]} ${t.day} ${_months[t.month - 1]}, ${two(t.hour)}:${two(t.minute)}';
 }
 
+/// For example "December 2026".
+String kenyaMonth(DateTime time) {
+  final t = time.toUtc().add(_ahead);
+  const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '${names[t.month - 1]} ${t.year}';
+}
+
+/// Short for the next days, for example "Thu, 13:02". Later than that with the date.
+String kenyaSoon(DateTime time) {
+  if (time.difference(DateTime.now()).inHours.abs() > 6 * 24) return kenyaTime(time);
+  final [day, hour] = kenyaTime(time).split(', ');
+  return '${day.split(' ').first}, $hour';
+}
+
 /// Only the hour, for example "10:00".
 String kenyaHour(DateTime time) => kenyaTime(time).split(', ').last;
 

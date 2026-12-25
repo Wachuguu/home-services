@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -60,8 +59,8 @@ Future<void> sendPhoto(Dio dio, String path, Uint8List? photo, {Map<String, dyna
 
 /// Asks for one photo as proof. It is sent later, together with the rest.
 class PhotoCard extends ConsumerWidget {
-  const PhotoCard(this.title, {super.key, required this.photo, required this.onPhoto});
-  final String title;
+  const PhotoCard(this.title, {super.key, this.note = 'No people, papers or phone numbers', required this.photo, required this.onPhoto});
+  final String title, note;
   final Uint8List? photo;
   final ValueChanged<Uint8List>? onPhoto;
 
@@ -79,7 +78,7 @@ class PhotoCard extends ConsumerWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Small(photo == null ? 'No people, papers or phone numbers' : 'Ready to send'),
+              Small(photo == null ? note : 'Ready to send'),
             ]),
           ),
           Text(photo == null ? 'Add' : 'Change',

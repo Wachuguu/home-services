@@ -4,9 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/domain/models/user.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/admin/presentation/screens/admin_home_screen.dart';
+import '../features/admin/presentation/screens/case_screen.dart';
+import '../features/admin/presentation/screens/check_number_screen.dart';
 import '../features/admin/presentation/screens/check_provider_screen.dart';
+import '../features/admin/presentation/screens/history_screen.dart';
+import '../features/admin/presentation/screens/money_screens.dart';
 import '../features/auth/presentation/screens/welcome_screen.dart';
 import '../features/provider/presentation/screens/apply_screen.dart';
+import '../features/provider/presentation/screens/payout_number_screens.dart';
 import '../features/provider/presentation/screens/prices_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
@@ -19,8 +24,10 @@ import '../features/jobs/presentation/screens/job_detail_screen.dart';
 import '../features/jobs/presentation/screens/job_list_screen.dart';
 import '../features/jobs/presentation/screens/no_one_here_screen.dart';
 import '../features/jobs/presentation/screens/provider_match_screen.dart';
+import '../features/jobs/presentation/screens/details_screen.dart';
 import '../features/jobs/presentation/screens/extra_labour_screen.dart';
 import '../features/jobs/presentation/screens/price_screen.dart';
+import '../features/jobs/presentation/screens/problem_screens.dart';
 import '../features/jobs/presentation/screens/return_screen.dart';
 import '../features/jobs/presentation/screens/size_screen.dart';
 import '../features/jobs/presentation/screens/shopping_list_screen.dart';
@@ -100,6 +107,34 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PricesScreen(),
       ),
       GoRoute(
+        path: '/payout-number',
+        builder: (context, state) => const PayoutNumberScreen(),
+      ),
+      GoRoute(
+        path: '/payout-number/lost',
+        builder: (context, state) => const LostNumberScreen(),
+      ),
+      GoRoute(
+        path: '/admin/cases/:id',
+        builder: (context, state) => CaseScreen(caseId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/jobs/:id',
+        builder: (context, state) => HistoryScreen(jobId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/approvals/:id',
+        builder: (context, state) => ApprovalScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/money/:kind/:id',
+        builder: (context, state) => MoneyScreen(kind: state.pathParameters['kind']!, id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/payout-numbers/:id',
+        builder: (context, state) => CheckNumberScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: '/admin',
         builder: (context, state) => const AdminHomeScreen(),
       ),
@@ -122,6 +157,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/:jobId/no-one-here',
         builder: (context, state) => NoOneHereScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/details',
+        builder: (context, state) => DetailsScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/problem',
+        builder: (context, state) => ProblemScreen(jobId: state.pathParameters['jobId']!),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId/tell',
+        builder: (context, state) => TellScreen(jobId: state.pathParameters['jobId']!, kind: state.uri.queryParameters['kind']),
       ),
       GoRoute(
         path: '/jobs/:jobId/answer',

@@ -58,6 +58,9 @@ class FakeServer implements HttpClientAdapter {
   /// The shopping list, and an answer to refuse the report "nobody is here".
   List<Map<String, dynamic>> shopping = [];
   Map<String, dynamic>? reportRefusal;
+  /// Answers for pages without a place of their own, by address.
+  Map<String, Object> pages = {};
+
   /// The job after a step such as "quote", and an answer to refuse the next step.
   Map<String, Map<String, dynamic>> after = {};
   Map<String, dynamic>? stepRefusal;
@@ -93,6 +96,8 @@ class FakeServer implements HttpClientAdapter {
           {'id': 1, 'name': 'House cleaning', 'description': 'Your home cleaned', 'iconName': 'cleaning', 'fromKes': 1000, 'pricingType': 'FIXED',
             'sizes': [{'id': 7, 'name': '1 bedroom', 'expectedHours': 3}], 'questions': []}
         ]);
+      case 'support':
+        return _json(200, {'phone': '0722 123 456'});
       case 'areas':
         return _json(200, [{'id': 1, 'name': 'Ongata Rongai'}]);
       case 'auth/login':
@@ -116,7 +121,12 @@ class FakeServer implements HttpClientAdapter {
     if (sessionEnded || options.headers['Authorization'] != 'Bearer $access') {
       return _json(401, {'code': 'NOT_LOGGED_IN', 'message': 'Please log in to continue.'});
     }
+    if (options.method == 'GET' && pages[options.path] != null) return _json(200, pages[options.path]!);
     switch ((options.method, options.path)) {
+      case ('PUT', 'me/payout-number'):
+        return ResponseBody.fromString('', options.data['code'] == null ? 202 : 200);
+      case ('POST', 'me/payout-number/lost'):
+        return ResponseBody.fromString('', (options.data as FormData).fields.any((f) => f.key == 'code') ? 200 : 202);
       case ('GET', 'me'):
         return _json(200, {'id': 'u1', 'fullName': 'Amina', 'phoneNumber': '+254711000001', 'role': role, 'isAvailable': true, 'approved': approved, 'phoneVerified': phoneVerified, 'rating': 0, 'totalReviews': 0});
       case ('POST', 'me/phone/code'):
@@ -213,8 +223,8 @@ class FakeServer implements HttpClientAdapter {
         return loseJobAnswers ? _json(500, {}) : _json(201, {'id': 'x1'});
       case ('PATCH', 'jobs/j1'):
         return _json(200, job ?? testJob);
-      case ('GET', 'admin/providers'):
-        return _json(200, [adminDetails['provider']!]);
+      case ('GET', 'admin/queue'):
+        return _json(200, [{'kind': 'APPLICATION', 'group': 'PEOPLE', 'id': 'p9', 'name': 'Mary Atieno', 'dueAt': '2027-01-04T07:00:00Z'}]);
       case ('GET', 'admin/providers/p9'):
         return _json(200, adminDetails);
       case ('GET', 'admin/settings'):

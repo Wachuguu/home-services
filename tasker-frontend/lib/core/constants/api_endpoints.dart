@@ -46,6 +46,17 @@ class ApiEndpoints {
   static const String application = 'me/application';
   static const String applicationFiles = 'me/application/files';
 
+  static const String support = 'support';
+  static const String earnings = 'me/earnings';
+  static const String payoutNumber = 'me/payout-number';
+  static const String payoutNumberLost = 'me/payout-number/lost';
+
+  static const String adminQueue = 'admin/queue';
+  static const String adminApprovals = 'admin/approvals';
+  static String adminCase(String id) => 'admin/cases/$id';
+  static String adminJob(String id) => 'admin/jobs/$id';
+  static String adminPayoutNumber(String id) => 'admin/payout-numbers/$id';
+
   static const String adminProviders = 'admin/providers';
   static const String adminSettings = 'admin/settings';
 

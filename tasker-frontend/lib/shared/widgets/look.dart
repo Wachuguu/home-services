@@ -363,6 +363,29 @@ class BigNumber extends StatelessWidget {
       );
 }
 
+/// The one fact or question of a short screen, with a line or two below it. The second part of a line is bold.
+class Fact extends StatelessWidget {
+  const Fact(this.value, this.lines, {super.key, this.question = false});
+  final String value;
+  final List<(String, String?)> lines;
+
+  /// Words instead of an amount, so a little smaller.
+  final bool question;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 28, 4, 8),
+        child: Column(spacing: 10, children: [
+          Text(value,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: question ? 28 : 40, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: question ? -0.5 : -1)),
+          for (final (text, strong) in lines)
+            Text.rich(TextSpan(text: text, children: [if (strong != null) TextSpan(text: strong, style: const TextStyle(fontWeight: FontWeight.w700))]),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, color: AppColors.inkSoft)),
+        ]),
+      );
+}
+
 /// Explains something on a soft green panel.
 class Panel extends StatelessWidget {
   const Panel(this.text, {super.key, this.title});
