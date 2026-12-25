@@ -19,6 +19,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // "not changed" when the browser already has one. It counts every byte of content it sends,
 // including the copy kept for offline use.
 let sent = 0;
+let counted;
 const packed = new Map();
 const pack = (file) => {
   if (!packed.has(file)) {
@@ -41,7 +42,7 @@ const server = http.createServer((request, response) => {
   if (path.includes('..') || !existsSync(file)) return response.writeHead(404).end();
   const { body, headers } = pack(file);
   if (request.headers['if-none-match'] === headers.etag) return response.writeHead(304, headers).end();
-  sent += body.length;
+  if (request.headers.host === counted) sent += body.length;
   if (process.env.VERBOSE) console.log(`      ${Math.round(body.length / 1024)} KB ${path}`);
   response.writeHead(200, headers).end(body);
 });
@@ -52,7 +53,10 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
   if (entry.isFile() && !engine) pack(file);
 }
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const address = `http://127.0.0.1:${server.address().port}`;
+counted = `127.0.0.1:${server.address().port}`;
+const address = `http://${counted}`;
+// The slow visit has its own address, so that nothing left over from it is counted or already in the browser.
+const slowAddress = `http://localhost:${server.address().port}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'website-check-'));
 const chrome = spawn(process.env.CHROME_EXECUTABLE ?? 'google-chrome', [
@@ -124,7 +128,7 @@ try {
 
   // 1. Slow 3G: is there something to read soon?
   await network(400, 400);
-  await send('Page.navigate', { url: `${address}/` });
+  await send('Page.navigate', { url: `${slowAddress}/` });
   const readable = await until(
     "performance.getEntriesByName('first-contentful-paint')[0]?.startTime", 15);
   expect(readable !== null && readable / 1000 <= LIMITS.readableSeconds,

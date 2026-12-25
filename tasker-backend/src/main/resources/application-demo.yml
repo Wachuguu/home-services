@@ -1,0 +1,40 @@
+# Only for the demo, which is another build (mvn -Pdemo). This file is left out of the real server.
+# There are no keys to set: the start script makes new secrets at every start, and nothing outlives the day.
+server:
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
+spring:
+  datasource:
+    # SecretsCheck refuses any other database.
+    url: jdbc:postgresql://localhost:5432/zeidi_demo
+    username: demo
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+  web:
+    resources:
+      static-locations: ${DEMO_WEBSITE:file:/app/web/}
+      chain:
+        compressed: true
+      cache:
+        cachecontrol:
+          no-cache: true
+
+app:
+  # Shown, but never called: the app does not dial in the demo. 0199 is not used in Kenya.
+  support-phone: "0199 000 000"
+  pretend-mpesa-seconds: 5
+  demo:
+    # All visitors and their data disappear at this time, in Kenya.
+    clean-at: "0 0 3 * * *"
+    seconds: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
