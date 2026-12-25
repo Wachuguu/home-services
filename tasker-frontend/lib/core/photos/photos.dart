@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../app/theme/app_colors.dart';
+import '../../features/demo/demo.dart';
 import '../../shared/widgets/look.dart';
+import '../config/demo.dart';
 import '../network/api_error.dart';
 import '../network/dio_client.dart';
 
@@ -19,6 +21,7 @@ final photoPickerProvider = Provider<PhotoPicker>((ref) => (from) async {
 
 /// Asks for one photo. Returns null when the person changed their mind.
 Future<Uint8List?> askForPhoto(BuildContext context, WidgetRef ref) async {
+  if (Demo.on) return demoPhoto();
   var from = ImageSource.gallery;
   if (!kIsWeb) { // a browser asks this by itself
     final chosen = await showModalBottomSheet<ImageSource>(

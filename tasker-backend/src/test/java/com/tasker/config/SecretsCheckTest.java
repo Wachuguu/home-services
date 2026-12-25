@@ -85,7 +85,52 @@ class SecretsCheckTest {
         assertThatThrownBy(this::check).hasMessageContaining("app.web.allowed-origins");
     }
 
+    @Test
+    void theRealServerNeverRunsAsADemo() {
+        settings.setActiveProfiles("demo");
+        assertThatThrownBy(this::check).hasMessageContaining("it never runs as a demo");
+        settings.setActiveProfiles("dev", "demo");
+        assertThatThrownBy(this::check).hasMessageContaining("it never runs as a demo");
+    }
+
+    private MockEnvironment demo() {
+        MockEnvironment demo = new MockEnvironment();
+        for (String same : new String[]{"app.jwt.secret", "app.data-key", "mpesa.base-url"}) demo.setProperty(same, settings.getProperty(same));
+        demo.setProperty("spring.datasource.url", SecretsCheck.DEMO_DATABASE);
+        demo.setActiveProfiles("demo");
+        return demo;
+    }
+
+    @Test
+    void theDemoStartsWithoutKeys() {
+        assertThatCode(() -> check(true, demo())).doesNotThrowAnyException();
+    }
+
+    /** The demo throws its database away every night, so it must never be pointed at a real one. */
+    @ParameterizedTest
+    @CsvSource({"spring.datasource.url, jdbc:postgresql://db.example.com:5432/tasker", "mpesa.consumer-key, ck-1", "sms.api-key, sms-1",
+            "ADMIN_PHONE, 0711000009", "app.jwt.secret, short"})
+    void theDemoRefusesARealDatabaseAndRealKeys(String name, String value) {
+        MockEnvironment demo = demo();
+        demo.setProperty(name, value);
+        assertThatThrownBy(() -> check(true, demo)).isInstanceOf(IllegalStateException.class).hasMessageNotContaining(value);
+    }
+
+    @Test
+    void theDemoHasNoDevelopmentAccounts() {
+        MockEnvironment demo = demo();
+        demo.setActiveProfiles("demo", "dev");
+        assertThatThrownBy(() -> check(true, demo)).hasMessageContaining("development accounts");
+    }
+
+    /** As in the real server: without the demo's files. */
     private void check() {
-        new SecretsCheck(settings).afterPropertiesSet();
+        check(false, settings);
+    }
+
+    private static void check(boolean demoBuild, MockEnvironment settings) {
+        SecretsCheck check = new SecretsCheck(demoBuild);
+        check.setEnvironment(settings);
+        check.check();
     }
 }

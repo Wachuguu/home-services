@@ -148,7 +148,7 @@
                 </configuration>
             </plugin>
             <plugin>
-                <!-- Development settings and test accounts never go into the finished server. -->
+                <!-- Development settings, test accounts and the demo never go into the finished server. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
@@ -156,6 +156,9 @@
                         <exclude>application-dev.yml</exclude>
                         <exclude>db/dev/**</exclude>
                         <exclude>com/tasker/dev/**</exclude>
+                        <exclude>application-demo.yml</exclude>
+                        <exclude>db/demo/**</exclude>
+                        <exclude>com/tasker/demo/**</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -173,4 +176,27 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- mvn package -Pdemo makes target/demo.jar, the demo for friends. See demo/README.md. -->
+            <id>demo</id>
+            <build>
+                <finalName>demo</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <configuration>
+                            <excludes combine.self="override">
+                                <exclude>application-dev.yml</exclude>
+                                <exclude>db/dev/**</exclude>
+                                <exclude>com/tasker/dev/SmsInTheLog*</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

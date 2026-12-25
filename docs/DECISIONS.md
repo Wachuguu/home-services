@@ -370,6 +370,10 @@ All these numbers can be changed by an admin.
 ### A-36 The support number (25 December 2026)
 **Decision:** 0700 000 000 is a placeholder. The server refuses to start outside development until the real number is set.
 
+### A-37 A demo for friends (25 December 2026)
+
+The demo is another build of the same code, on its own address. The real server does not contain it and refuses to start in demo mode. Every visitor gets a new made-up account without a password. Pretend people play the other side through the same rules as real ones. Payments and SMS are pretend, photos are replaced by a drawing, admin pages and real sign-up are closed, and everything is thrown away daily by deleting the whole database. Details: [demo/README.md](../demo/README.md).
+
 ## Technical decisions
 
 | ID | Decision | Rejected | Why |

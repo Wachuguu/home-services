@@ -1,0 +1,15 @@
+# The DEMO, on Render's free plan. The real service is render.yaml.
+# In Render: New > Blueprint > this repository > branch "rebuild" > Blueprint path "render-demo.yaml".
+# There is nothing to fill in: no keys, no database. The container makes new secrets at every start.
+services:
+  - type: web
+    name: zeidi-demo
+    runtime: docker
+    plan: free
+    region: frankfurt # the closest one to Kenya
+    branch: rebuild
+    # Only when you press "Manual Deploy".
+    autoDeployTrigger: "off"
+    dockerfilePath: ./demo/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health

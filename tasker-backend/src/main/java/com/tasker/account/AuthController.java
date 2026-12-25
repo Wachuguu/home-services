@@ -142,7 +142,8 @@ public class AuthController {
                 ? ResponseEntity.ok().build() : ResponseEntity.accepted().build();
     }
 
-    private static ResponseEntity<Object> answer(HttpStatus done, Login login, HttpServletRequest request) {
+    /** The website gets its long login in a cookie that scripts cannot read. */
+    public static ResponseEntity<Object> answer(HttpStatus done, Login login, HttpServletRequest request) {
         if (login.next() != null) {
             AccountService.NextStep next = login.next();
             String code = next.code() == Codes.Purpose.LOGIN ? "SMS_CODE" : next.code().name();

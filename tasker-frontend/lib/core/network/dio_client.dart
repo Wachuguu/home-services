@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/demo.dart';
 import '../constants/api_endpoints.dart';
 import '../session/session.dart';
 import '../storage/secure_storage_service.dart';
@@ -12,8 +13,8 @@ final httpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 Dio _newDio(HttpClientAdapter? adapter) {
   final dio = Dio(BaseOptions(
     baseUrl: ApiEndpoints.baseUrl,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 15),
+    connectTimeout: const Duration(seconds: Demo.on ? 480 : 15), // the demo may be asleep
+    receiveTimeout: const Duration(seconds: Demo.on ? 480 : 15),
     // The website's login cookie only counts together with this header.
     headers: kIsWeb ? {'X-Client': 'web'} : null,
     extra: kIsWeb ? {'withCredentials': true} : null,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/config/brand.dart';
+import '../core/config/demo.dart';
+import '../features/demo/demo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
@@ -16,6 +18,7 @@ class HomeServicesApp extends ConsumerWidget {
       theme: AppTheme.light,
       routerConfig: goRouter,
       debugShowCheckedModeBanner: false,
+      builder: Demo.on ? (context, page) => DemoFrame(child: page!) : null,
     );
   }
 }

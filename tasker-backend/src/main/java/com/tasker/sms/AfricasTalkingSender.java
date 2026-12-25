@@ -15,7 +15,7 @@ import java.util.List;
 
 /** Africa's Talking. The address in application.yml is their test system until the owner decides to pay for SMS. */
 @Component
-@Profile("!dev")
+@Profile("!dev & !demo")
 public class AfricasTalkingSender implements SmsSender {
 
     record Answer(@JsonProperty("SMSMessageData") Data data) {}

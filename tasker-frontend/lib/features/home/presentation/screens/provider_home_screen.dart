@@ -159,7 +159,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           if (job.youGetKes != null)
             Row(children: [
               const Expanded(child: Text('You get')),
-              Flexible(flex: 2, child: Text(kes(job.youGetKes!), textAlign: TextAlign.right, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              Expanded(flex: 2, child: Text(kes(job.youGetKes!), textAlign: TextAlign.right, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
             ]),
           MainButton('See the request', onPressed: () => context.push('/jobs/${job.id}')),
         ]),

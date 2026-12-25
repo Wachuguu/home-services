@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/config/demo.dart';
 import '../features/auth/domain/models/user.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/admin/presentation/screens/admin_home_screen.dart';
@@ -65,6 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth.isLoading) return page == '/' ? null : withWanted('/');
       final user = auth.valueOrNull;
       if (user == null) {
+        if (Demo.on) return page == '/welcome' ? null : '/welcome';
         if (page == '/') return wanted ?? '/welcome';
         return _publicPages.contains(page) || _loginPages.contains(page) ? null : withWanted('/login');
       }

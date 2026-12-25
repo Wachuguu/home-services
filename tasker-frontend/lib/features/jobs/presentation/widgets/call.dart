@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/brand.dart';
+import '../../../../core/config/demo.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/dio_client.dart';
@@ -15,7 +16,9 @@ Future<void> openOutside(BuildContext context, Uri address, {String cannot = 'Th
   if (!opened && context.mounted) showMessage(context, cannot);
 }
 
-Future<void> call(BuildContext context, String phone) => openOutside(context, Uri(scheme: 'tel', path: phone), cannot: 'This device cannot call. The number is ${localPhone(phone)}.');
+Future<void> call(BuildContext context, String phone) async => Demo.on
+    ? showMessage(context, 'Nobody is called in the demo. In a real emergency, dial 999 yourself.')
+    : openOutside(context, Uri(scheme: 'tel', path: phone), cannot: 'This device cannot call. The number is ${localPhone(phone)}.');
 
 /// Our own number. It comes from the server, so it is in one place.
 final supportPhoneProvider = FutureProvider<String>((ref) async => (await ref.read(dioClientProvider).get(ApiEndpoints.support)).data['phone']);

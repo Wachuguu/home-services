@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/brand.dart';
+import '../../../../core/config/demo.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/location/location.dart';
 import '../../../../core/network/api_error.dart';
@@ -45,7 +46,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   void initState() {
     super.initState();
     // While someone is waiting for the other side, look every 20 seconds.
-    _refresh = Timer.periodic(const Duration(seconds: 20), (_) {
+    _refresh = Timer.periodic(const Duration(seconds: Demo.on ? 4 : 20), (_) {
       final status = ref.read(jobProvider(widget.jobId)).valueOrNull?.status;
       if (const {'REQUESTED', 'ACCEPTED', 'BOOKED', 'ON_THE_WAY', 'INSPECTING', 'IN_PROGRESS', 'RETURN_DUE', 'AWAITING_CONFIRMATION', 'DISPUTED'}.contains(status)) ref.invalidate(jobProvider(widget.jobId));
     });

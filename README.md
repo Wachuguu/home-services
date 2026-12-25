@@ -11,7 +11,11 @@
 | **In the app** | See services and today's prices without an account. Sign up, log in, reset a password. Describe a job with photos, compare providers, change the size or time, ask one, answer questions, pay by M-Pesa (test mode), see every state of the payment and of money that goes back, call the provider after paying, see the start code (also without signal) and when the provider sets off, cancel with the exact cost shown first, report that nobody came, answer a "nobody was there" report, tick the shopping list | Sign up, apply with ID photos, prices and two people to call. Change prices, switch on or off, see requests with photos, ask a ready-made question, accept, decline or step back. After the client has paid: see the exact place and phone number, set off, and start the job with the client's code. Report that no one is there, write a shopping list | Log in with an authenticator app, check and approve or reject providers, change the numbers (fees, limits, waiting times) |
 | **On the server only** | | | Decide about cases, agree to large decisions of another admin, start or cancel a job, make a new start code. Suspend a provider, change services, areas and price ranges. Look into payments and refunds with an unclear result, ask M-Pesa again, send a failed refund again |
 
-**Not built yet:** finishing a job, quotes and changes, payouts, problems and reviews. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+Also in the app: size changes, extra hours, quotes and return visits, finishing and confirming, reporting a problem or that you felt unsafe, a provider's earnings and M-Pesa number, and the admin's list of cases, payouts and approvals.
+
+**Not built yet:** reviews, and the last checks before opening. The order of work is in [docs/PLAN.md](docs/PLAN.md).
+
+**Just want to try it?** See the [demo](demo/README.md). It needs no keys, and one person can finish a whole job alone.
 
 ## Built with
 
@@ -117,8 +121,8 @@ GitHub Actions runs these on every push. You can run the same scripts here (Dock
 | Script | Checks |
 |---|---|
 | `scripts/check-backend.sh` | Builds the server and runs all its tests on a real PostgreSQL |
-| `scripts/check-migrations.sh` | The finished server starts on an empty database |
-| `scripts/check-app.sh` | App analysis and tests |
+| `scripts/check-migrations.sh` | The finished server starts on an empty database, and refuses to run as a demo |
+| `scripts/check-app.sh` | App analysis and tests, also of the demo |
 | `scripts/check-android.sh` | The Android app builds (needs the Android SDK) |
 | `scripts/check-website.sh` | The website opens in Chrome, is small enough, and works offline |
 | `scripts/check-safety.sh` | No committed secrets, unsafe libraries, or fakes in the finished server |
@@ -126,4 +130,4 @@ GitHub Actions runs these on every push. You can run the same scripts here (Dock
 If Chrome has another name on your computer, set `CHROME_EXECUTABLE` first.
 
 ## Deployment
-`render.yaml` describes the server and its database for [Render](https://render.com). The server refuses to start until every secret in `.env.example` is set there. Only the M-Pesa sandbox is accepted.
+`render.yaml` describes the server and its database for [Render](https://render.com). The server refuses to start until every secret in `.env.example` is set there. Only the M-Pesa sandbox is accepted. `render-demo.yaml` is only for the [demo](demo/README.md).

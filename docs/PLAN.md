@@ -104,6 +104,8 @@ Finished 24 December 2026. The admin's screens for cases and approvals come in G
 
 ### Group 7: Money out and problems
 
+Progress: finished on 25 December 2026. The demo in [demo/](../demo/README.md) was added after it, at the owner's request.
+
 | Task | What | Requirements |
 |---|---|---|
 | 7.1 **T** | Confirm, automatic payout and each reason to stop | DONE-01, DONE-02 |

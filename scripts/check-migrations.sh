@@ -41,6 +41,11 @@ start() {
     MPESA_INITIATOR_NAME=check MPESA_SECURITY_CREDENTIAL="$(secret)" \
     MPESA_CALLBACK_BASE_URL=https://check.invalid PORT="$port" "$@"
 }
+# The demo is another build. This server must refuse to be one, and before it touches the database.
+if (start SPRING_PROFILES_ACTIVE=demo timeout 60 java -Xmx384m -jar "$jar") >"$log" 2>&1 || ! grep -q "it never runs as a demo" "$log" || grep -q "Migrating schema" "$log"; then
+  echo "The real server did not refuse demo mode:"; tail -20 "$log"; exit 1
+fi
+echo "The real server refuses demo mode."
 start java -Xmx384m -jar "$jar" >"$log" 2>&1 &
 server=$!
 

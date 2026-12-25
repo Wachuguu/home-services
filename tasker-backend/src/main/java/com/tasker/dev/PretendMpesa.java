@@ -7,6 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -22,29 +26,33 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * M-Pesa on your own computer, without keys and without money. This folder is not in the finished server.
- * Every payment succeeds after about 15 seconds, except from a phone number that ends with:
+ * M-Pesa on your own computer and in the demo, without keys and without money. This folder is not in the finished server.
+ * Every payment succeeds after about 15 seconds (5 in the demo), except from a phone number that ends with:
  * 91 (not enough money), 92 (cancelled on the phone), 93 (M-Pesa does not take the request), 94 (no answer for a long time).
  * With MPESA_CONSUMER_KEY set, the real sandbox is used instead.
  */
 @Component
 @Primary
-@Profile("dev")
+@Profile({"dev", "demo"})
 @ConditionalOnExpression("'${mpesa.consumer-key:}'.isEmpty()")
 public class PretendMpesa implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(PretendMpesa.class);
-    private static final Duration TYPING_THE_PIN = Duration.ofSeconds(15);
+    private final Duration typingThePin;
 
     private record Prompt(String phone, Instant at) {}
 
     private final Map<String, Prompt> prompts = new ConcurrentHashMap<>();
     private final RestTemplate http;
+    private final ObjectMapper json;
     private final Clock clock;
     private final int port;
 
-    PretendMpesa(RestTemplate http, Clock clock, @Value("${server.port}") int port) {
+    PretendMpesa(RestTemplate http, ObjectMapper json, Clock clock, @Value("${server.port}") int port,
+                 @Value("${app.pretend-mpesa-seconds:15}") int seconds) {
+        this.typingThePin = Duration.ofSeconds(seconds);
         this.http = http;
+        this.json = json;
         this.clock = clock;
         this.port = port;
     }
@@ -67,7 +75,7 @@ public class PretendMpesa implements PaymentGateway {
     @Override
     public PaymentCheck checkPayment(String checkoutId) {
         Prompt prompt = prompts.get(checkoutId);
-        if (prompt == null || prompt.phone().endsWith("94") || clock.instant().isBefore(prompt.at().plus(TYPING_THE_PIN))) return new PaymentCheck.NotClear();
+        if (prompt == null || prompt.phone().endsWith("94") || clock.instant().isBefore(prompt.at().plus(typingThePin))) return new PaymentCheck.NotClear();
         return prompt.phone().endsWith("91") ? new PaymentCheck.Failed("1") : prompt.phone().endsWith("92") ? new PaymentCheck.Failed("1032") : new PaymentCheck.Paid();
     }
 
@@ -93,8 +101,15 @@ public class PretendMpesa implements PaymentGateway {
 
     /** Through the same door as the real messages. */
     private void send(String kind, String token, Map<String, Object> message) {
-        CompletableFuture.runAsync(() -> http.postForLocation("http://localhost:" + port + "/api/v1/hooks/mpesa/" + kind + "/" + token, message),
-                CompletableFuture.delayedExecutor(TYPING_THE_PIN.toSeconds() + 1, TimeUnit.SECONDS));
+        CompletableFuture.runAsync(() -> http.postForLocation("http://localhost:" + port + "/api/v1/hooks/mpesa/" + kind + "/" + token,
+                        asJson(message)),
+                CompletableFuture.delayedExecutor(typingThePin.toSeconds() + 1, TimeUnit.SECONDS));
+    }
+
+    private HttpEntity<String> asJson(Map<String, Object> message) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(json.writeValueAsString(message), headers);
     }
 
     private static String receipt() {

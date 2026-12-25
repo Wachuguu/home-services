@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/brand.dart';
+import '../../../../core/config/demo.dart';
+import '../../../demo/demo.dart';
 import '../../../../shared/widgets/zeidi_logo.dart';
 
 /// Shown only while the saved login is read. The router leaves it by itself, so it never holds anyone up.
@@ -17,7 +19,7 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => _Teal(children: [
+  Widget build(BuildContext context) => Demo.on ? const _Teal(children: [DemoStart()]) : _Teal(children: [
         FilledButton(
           onPressed: () => context.go('/client-home'),
           style: FilledButton.styleFrom(

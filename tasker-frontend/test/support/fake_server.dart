@@ -106,6 +106,7 @@ class FakeServer implements HttpClientAdapter {
         return _json(200, _loggedIn);
       case 'auth/login/code':
       case 'auth/register':
+      case 'demo/start':
         return _json(200, _loggedIn);
       case 'auth/logout':
         return ResponseBody.fromString('', 204);

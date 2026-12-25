@@ -32,8 +32,8 @@ trap 'rm -rf "$work"' EXIT
 unzip -q "$jar" 'BOOT-INF/classes/*' -d "$work"
 if find "$work" -iname '*fake*' -o -iname '*mock*' -o -iname '*stub*' | grep .; then
   echo "Test code is inside the finished server."; failed=1
-elif find "$work" -path '*db/dev*' -o -path '*com/tasker/dev/*' -o -name 'application-dev*' | grep .; then
-  echo "Development settings or test accounts are inside the finished server."; failed=1
+elif find "$work" -path '*db/dev*' -o -path '*com/tasker/dev/*' -o -name 'application-dev*' -o -path '*db/demo*' -o -path '*com/tasker/demo/*' -o -name 'application-demo*' | grep .; then
+  echo "Development settings, test accounts or the demo are inside the finished server."; failed=1
 elif grep -rlE 'dummy-|DUMMY_' "$work"; then
   echo "These files contain made-up answers."; failed=1
 else

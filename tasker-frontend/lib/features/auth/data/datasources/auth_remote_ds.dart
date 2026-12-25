@@ -27,6 +27,9 @@ class AuthRemoteDs {
   Future<Map<String, dynamic>> loginWithCode(String challengeId, String code) =>
       _post(ApiEndpoints.loginCode, {'challengeId': challengeId, 'code': code});
 
+  /// Only in the demo: a new made-up account.
+  Future<Map<String, dynamic>> startDemo(String as) => _post('demo/start', {'as': as});
+
   Future<void> askForReset(String phone) => _post(ApiEndpoints.passwordReset, {'phoneNumber': phone});
 
   Future<void> reset(String phone, String code, String password, String deviceId) =>

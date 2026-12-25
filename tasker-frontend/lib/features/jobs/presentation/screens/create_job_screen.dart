@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/demo.dart';
 import '../../../../core/location/location.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/photos/photos.dart';
@@ -55,6 +56,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   @override
   void initState() {
     super.initState();
+    if (Demo.on) {
+      _estate.text = 'Olekasasi';
+      _landmark.text = 'Blue gate near Total';
+    }
     _findPlace();
   }
 
@@ -215,7 +220,8 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
         const Section('When?'),
         TimeCard(time: _startsAt, onTap: _pickTime),
         const Section('Where?'),
-        ..._place(),
+        if (Demo.on) const Small('This place is made up. Please don’t write your real address.'),
+        if (!Demo.on) ..._place(),
         ZField('Estate',
             controller: _estate,
             hint: 'For example Olekasasi',

@@ -1,20 +1,16 @@
-# Git
-.git/
-.gitignore
-
-# Documentation
+# For demo/Dockerfile, the only one that builds from this folder. Secrets and private notes never go into an image.
+# Every hidden file and folder at the top.
+.*
+**/.env*
+**/*.jks
+**/*.keystore
+**/google-services.json
+**/*firebase*.json
 *.md
 docs/
-
-# IDE and system
-.idea/
-.vscode/
-*.iml
-
-# Build artifacts
 **/target/
 **/build/
-.dart_tool/
-
-# Frontend
-tasker-frontend/
+**/.dart_tool/
+tasker-frontend/android/
+tasker-frontend/ios/
+tasker-frontend/linux/

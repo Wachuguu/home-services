@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/demo.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -20,7 +21,14 @@ class AuthController extends AsyncNotifier<User?> {
 
   @override
   Future<User?> build() async {
-    ref.read(sessionProvider).onEnded = () => ref.read(loginNeededAgainProvider.notifier).state = true;
+    ref.read(sessionProvider).onEnded = () {
+      // A demo account cannot log in again. The demo was cleaned, so back to the start.
+      if (Demo.on) {
+        unawaited(logout());
+      } else {
+        ref.read(loginNeededAgainProvider.notifier).state = true;
+      }
+    };
     final saved = await _storage.getUser();
     if (saved == null) return null;
     unawaited(Future(updateProfile)); // opens at once; no signal is not a problem
@@ -69,6 +77,15 @@ class AuthController extends AsyncNotifier<User?> {
         'role': role,
         'deviceId': await _storage.deviceId(),
       }));
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  /// Only in the demo.
+  Future<void> startDemo(String as) async {
+    try {
+      await _finish(await _server.startDemo(as));
     } catch (e) {
       throw ApiError.from(e);
     }

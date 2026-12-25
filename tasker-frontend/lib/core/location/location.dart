@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import '../config/demo.dart';
 
 /// Where this phone is, once. The app never follows anyone.
 class Place {
@@ -13,6 +14,7 @@ class Place {
 
 /// Asks the phone, and the person the first time. Null when it is not allowed, switched off or too slow. Tests replace this.
 final placeFinderProvider = Provider<Future<Place?> Function()>((ref) => () async {
+      if (Demo.on) return const Place(-1.3958, 36.762, 10); // nobody's real place
       try {
         var allowed = await Geolocator.checkPermission();
         if (allowed == LocationPermission.denied) allowed = await Geolocator.requestPermission();
